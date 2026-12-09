@@ -539,7 +539,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .header-wrap { gap: 8px; }
   .header-actions { gap: 6px; }
   .workout-section .workout-grid { padding-inline: 13px; margin-inline: -13px; scroll-padding-inline: 13px; }
-  .gym-compact .gym-trigger-label { display: none; }
+  .gym-compact { gap: 5px; padding-inline: 7px; font-size: .75rem; }
+  .gym-compact .gym-chevron { display: none; }
   .section-heading h2 { font-size: 1.29rem; }
   .section-link { font-size: .75rem; }
   .table-wrap table { font-size: .76rem; }
