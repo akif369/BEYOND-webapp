@@ -8,5 +8,3 @@ export const navigation = [
 ] as const;
 
 export type FitnessPage = (typeof navigation)[number]["id"];
-
-export const primaryNavigation = navigation.filter((item) => item.id !== "shop");

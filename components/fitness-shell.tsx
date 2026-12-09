@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, Bell, ChartNoAxesColumnIncreasing, Dumbbell, House, Ticket, UserRound } from "lucide-react";
+import { Activity, Bell, ChartNoAxesColumnIncreasing, Dumbbell, House, ShoppingBag, Ticket, UserRound } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { Brand } from "@/components/brand";
 import { GymSwitcher } from "@/components/gym-switcher";
 import { AppDrawer } from "@/components/ui/drawer";
-import { Button } from "@/components/ui/button";
-import { demoPhone, members, memberships, type Member } from "@/lib/data";
-import { navigation, primaryNavigation, type FitnessPage } from "@/lib/navigation";
+import { demoPhone, members, type Member } from "@/lib/data";
+import { navigation, type FitnessPage } from "@/lib/navigation";
+import { useMemberGymContext } from "@/lib/memberships";
 import { useFitness, useMemberData } from "@/lib/store";
 
-const navIcons = { home: House, memberships: Ticket, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, profile: UserRound };
+const navIcons = { shop: ShoppingBag, home: House, memberships: Ticket, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, profile: UserRound };
 const MemberContext = createContext<Member | null>(null);
 
 export function useCurrentMember() {
@@ -24,7 +24,7 @@ export function useCurrentMember() {
 
 export function FitnessShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const pageIndex = navigation.findIndex(({ href }) => href === pathname || href === `${pathname}/`);
+  const pageIndex = navigation.findIndex(({ href }) => href === pathname || (href !== "/" && (pathname + "/").startsWith(href)));
   const page = navigation[pageIndex]?.id;
   const previousPageIndex = useRef(pageIndex);
   const routeContent = useRef<HTMLDivElement>(null);
@@ -52,10 +52,10 @@ export function FitnessShell({ children }: { children: ReactNode }) {
     ?? members.find((person) => person.phone === phone);
 
   useEffect(() => {
-    if (hydrated && !member) router.replace("/login/");
+    if (hydrated && !member) router.replace("/get-started/");
   }, [hydrated, member, router]);
 
-  if (!member) return <main className="redirect-page"><Brand /><Button asChild><Link href="/login/">Sign in</Link></Button></main>;
+  if (!hydrated || !member) return <main className="redirect-page"><Brand href="/get-started/" /><p role="status">Opening your member space…</p><Link href="/get-started/">Get started</Link></main>;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -69,7 +69,7 @@ export function FitnessShell({ children }: { children: ReactNode }) {
         }}>
           <MemberContext.Provider key={member.id} value={member}>{children}</MemberContext.Provider>
         </div>
-        <footer className="app-footer"><span>BeyondMatrix Fitness Club</span><span>{phone === demoPhone ? "Demo account" : member.name}</span></footer>
+        <footer className="app-footer"><span>BeyondMatrix by Gymatrix</span><span>{phone === demoPhone ? "Demo account" : member.name}</span></footer>
       </main>
     </MotionConfig>
   );
@@ -81,7 +81,7 @@ function PrimaryNav({ page, placement }: {
 }) {
   return (
     <nav className={`primary-nav ${placement}-nav`} aria-label="Main navigation">
-      {primaryNavigation.map((item) => {
+      {navigation.filter((item) => placement === "desktop" || item.id !== "profile").map((item) => {
         const Icon = navIcons[item.id];
         const active = page === item.id;
         return (
@@ -99,7 +99,7 @@ function Header({ page, member }: { page?: FitnessPage; member: Member }) {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const { noticesRead } = useMemberData();
   const readNotices = useFitness((state) => state.readNotices);
-  const dueMemberships = memberships[member.id].filter(({ status }) => status === "Expiring soon");
+  const dueMemberships = useMemberGymContext(member).memberPasses.filter(({ status }) => status === "Expiring soon");
   return (
     <header className="app-header">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -112,6 +112,7 @@ function Header({ page, member }: { page?: FitnessPage; member: Member }) {
             readNotices();
           }}><Bell size={19} aria-hidden="true" />{!noticesRead && <i aria-hidden="true" />}</button>
           <GymSwitcher member={member} compact />
+          <Link className="icon-button mobile-profile" href="/profile/" aria-label="Profile" aria-current={page === "profile" ? "page" : undefined}><UserRound size={18} /></Link>
         </div>
       </div>
       <AppDrawer open={noticesOpen} onOpenChange={setNoticesOpen} title="Notifications" description={`Updates for ${member.name}`}>

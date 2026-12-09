@@ -6,10 +6,10 @@ export type Membership = {
   gym: string;
   location: string;
   plan: string;
-  status: "Active" | "Expiring soon" | "Expired";
+  status: "Active" | "Expiring soon" | "Expired" | "Frozen";
   expiry: string;
   image: string;
-  theme: "lime" | "graphite" | "mint";
+  renewalPrice: number;
 };
 
 export const members = [
@@ -23,25 +23,26 @@ export type Member = (typeof members)[number];
 
 export const memberships: Record<string, Membership[]> = {
   alex: [
-    { id: "BX-2048", gym: "Iron District Gym", location: "Indiranagar, Bengaluru", plan: "Premium Membership", status: "Active", expiry: "Jan 15, 2027", image: "/assets/gym.webp", theme: "lime" },
-    { id: "BX-3051", gym: "Urban Motion Studio", location: "Koramangala, Bengaluru", plan: "Studio + Classes", status: "Expiring soon", expiry: "Dec 10, 2026", image: "/assets/stretch.webp", theme: "graphite" },
+    { id: "BX-2048", gym: "Iron District Gym", location: "Indiranagar, Bengaluru", plan: "Premium Membership", status: "Active", expiry: "2027-01-15", image: "/assets/gym.webp", renewalPrice: 1499 },
+    { id: "BX-3051", gym: "Urban Motion Studio", location: "Koramangala, Bengaluru", plan: "Studio + Classes", status: "Expiring soon", expiry: "2026-12-10", image: "/assets/stretch.webp", renewalPrice: 1899 },
   ],
   jamie: [
-    { id: "BX-4162", gym: "Urban Motion Studio", location: "Koramangala, Bengaluru", plan: "Studio + Classes", status: "Active", expiry: "Feb 2, 2027", image: "/assets/stretch.webp", theme: "graphite" },
-    { id: "BX-1934", gym: "Iron District Gym", location: "Indiranagar, Bengaluru", plan: "Standard Membership", status: "Expired", expiry: "Nov 21, 2026", image: "/assets/gym.webp", theme: "lime" },
+    { id: "BX-4162", gym: "Urban Motion Studio", location: "Koramangala, Bengaluru", plan: "Studio + Classes", status: "Active", expiry: "2027-02-02", image: "/assets/stretch.webp", renewalPrice: 1899 },
+    { id: "BX-1934", gym: "Iron District Gym", location: "Indiranagar, Bengaluru", plan: "Standard Membership", status: "Expired", expiry: "2026-11-21", image: "/assets/gym.webp", renewalPrice: 1499 },
   ],
   riley: [
-    { id: "BX-5008", gym: "Form Athletic Club", location: "Whitefield, Bengaluru", plan: "All Access Membership", status: "Active", expiry: "Mar 20, 2027", image: "/assets/cardio.webp", theme: "mint" },
+    { id: "BX-5008", gym: "Form Athletic Club", location: "Whitefield, Bengaluru", plan: "All Access Membership", status: "Active", expiry: "2027-03-20", image: "/assets/cardio.webp", renewalPrice: 1699 },
+    { id: "BX-5012", gym: "Urban Motion Studio", location: "Koramangala, Bengaluru", plan: "Studio Flex", status: "Frozen", expiry: "2027-02-14", image: "/assets/stretch.webp", renewalPrice: 1299 },
   ],
   taylor: [
-    { id: "BX-5140", gym: "Form Athletic Club", location: "Whitefield, Bengaluru", plan: "Standard Membership", status: "Active", expiry: "Apr 18, 2027", image: "/assets/cardio.webp", theme: "mint" },
+    { id: "BX-5140", gym: "Form Athletic Club", location: "Whitefield, Bengaluru", plan: "Standard Membership", status: "Active", expiry: "2027-04-18", image: "/assets/cardio.webp", renewalPrice: 1699 },
   ],
 };
 
 export const workouts = [
-  { id: "strength", title: "Upper Body Strength", category: "Strength", level: "Intermediate", duration: 32, image: "/assets/strength.webp", color: "#d7f599", description: "Build stronger shoulders, arms, and back with a focused dumbbell session.", exercises: ["Arm circles and warm-up", "Dumbbell shoulder press", "Bent-over rows", "Alternating bicep curls"] },
-  { id: "flow", title: "Mobility Reset", category: "Mobility", level: "All levels", duration: 18, image: "/assets/stretch.webp", color: "#c0e7d8", description: "Ease tight hips and shoulders with a slow, full-body mobility flow.", exercises: ["Cat-cow stretch", "Low lunge", "Seated rotation", "Child’s pose"] },
-  { id: "cardio", title: "Cardio Burn", category: "Cardio", level: "Beginner", duration: 24, image: "/assets/cardio.webp", color: "#edf0ef", description: "Find your rhythm with intervals that build endurance at your own pace.", exercises: ["Easy walk warm-up", "Steady jog", "Run and walk intervals", "Cool down walk"] },
+  { id: "strength", title: "Upper Body Strength", category: "Strength", level: "Intermediate", duration: 32, image: "/assets/strength.webp", color: "#d7f599", description: "Build stronger shoulders, arms, and back with a focused dumbbell session.", exercises: ["March in place", "Shoulder press", "Bicep curl"] },
+  { id: "flow", title: "Mobility Reset", category: "Mobility", level: "All levels", duration: 18, image: "/assets/stretch.webp", color: "#c0e7d8", description: "Ease tight hips and shoulders with a slow, full-body mobility flow.", exercises: ["Side reach", "Standing rotation", "Heel raise"] },
+  { id: "cardio", title: "Cardio Burn", category: "Cardio", level: "Beginner", duration: 24, image: "/assets/cardio.webp", color: "#edf0ef", description: "Find your rhythm with intervals that build endurance at your own pace.", exercises: ["March in place", "Step jack", "High knees"] },
 ];
 
 export type Workout = (typeof workouts)[number];

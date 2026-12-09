@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import "@fontsource-variable/space-grotesk";
 import { Toaster } from "sonner";
 import "./globals.css";
+import "./member.css";
 
 export const metadata: Metadata = {
-  title: "BeyondMatrix | Fitness Club",
-  description: "Your gym memberships, workouts, and activity in one place.",
+  title: "BeyondMatrix | Gymatrix Member App",
+  description: "Your Gymatrix gym passes, guided training, workout history and member shop.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,6 +1,6 @@
 # BeyondMatrix Fitness
 
-A frontend-only Next.js app with local mock data.
+BeyondMatrix is the Gymatrix member frontend. Linked profiles, gym passes, assigned workouts, and orders use local mock data.
 
 ## Run locally
 
@@ -9,14 +9,16 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The home route starts in the demo account for a first visit. Use **Sign in with a phone** from the member menu or go to http://localhost:3000/login/.
+Open http://localhost:3000. First-time visitors reach **Get started**. Choose **Explore demo** to open the linked family profiles, or use **Member sign in** with one of the numbers below. Returning members open the dashboard.
 
 | Demo phone (+91) | Code | Linked members |
 | --- | --- | --- |
 | 98765 43210 | 123456 | Alex, Jamie, and Riley Morgan |
 | 91234 56780 | 123456 | Taylor Brooks |
 
-Member selection, saved workouts, workout logs, and shop bags persist in the browser. Phone verification, gym memberships, and checkout are simulated.
+Each profile keeps its own gym assignments, saved and custom workouts, resumable session, daily logs, bag, and order history in browser storage. The exercise library includes eight locally hosted animated MP4 demonstrations.
+
+Mock passes expire relative to the first sign-in date. The final seven days show as expiring soon. Eligible passes can be renewed for 30 days through demo checkout. Frozen passes show a front-desk message. Phone verification, gym data, shop checkout, and renewal payments are simulated.
 
 Run `npm run typecheck` for TypeScript checks and `npm run build` to create a static export in `out/`.
 

@@ -6,13 +6,12 @@ import { toast } from "sonner";
 import { Avatar, StatusPill } from "@/components/membership-ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Member } from "@/lib/data";
-import { getMemberGymContext } from "@/lib/memberships";
+import { useMemberGymContext } from "@/lib/memberships";
 import { useFitness } from "@/lib/store";
 
 export function GymSwitcher({ member, compact = false }: { member: Member; compact?: boolean }) {
-  const activeMembership = useFitness((state) => state.activeMembership);
   const switchMember = useFitness((state) => state.switchMember);
-  const { currentPass, currentGym, gyms } = getMemberGymContext(member, activeMembership);
+  const { currentPass, currentGym, gyms } = useMemberGymContext(member);
   const selectGym = (key: string) => {
     if (key === currentGym?.key) return;
     const gym = gyms.find((gym) => gym.key === key);

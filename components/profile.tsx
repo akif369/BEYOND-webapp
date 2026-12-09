@@ -6,10 +6,12 @@ import { ArrowUpRight, Dumbbell, LogIn, LogOut, Phone, Users } from "lucide-reac
 import { toast } from "sonner";
 import { Avatar, StatusPill } from "@/components/membership-ui";
 import { Button } from "@/components/ui/button";
-import { members, memberships, type Member } from "@/lib/data";
+import { members, type Member } from "@/lib/data";
+import { useMemberGymContext } from "@/lib/memberships";
 import { useFitness } from "@/lib/store";
 
 export function ProfilePage({ member }: { member: Member }) {
+  const { memberPasses } = useMemberGymContext(member);
   const signOut = useFitness((state) => state.signOut);
   const switchMember = useFitness((state) => state.switchMember);
   const router = useRouter();
@@ -24,7 +26,7 @@ export function ProfilePage({ member }: { member: Member }) {
           <div className="profile-phone"><Phone size={16} /><span>+91 {member.phone.slice(0, 5)} {member.phone.slice(5)}</span></div>
           <div className="profile-actions">
             <Button variant="outline" asChild><Link href="/login/"><LogIn size={17} /> Sign in with a phone</Link></Button>
-            <Button variant="ghost" onClick={() => { signOut(); router.replace("/login/"); toast.success("Signed out"); }}><LogOut size={17} /> Sign out</Button>
+            <Button variant="ghost" onClick={() => { signOut(); router.replace("/get-started/"); toast.success("Signed out"); }}><LogOut size={17} /> Sign out</Button>
           </div>
         </section>
         <section className="profile-card" aria-labelledby="linked-heading">
@@ -35,7 +37,7 @@ export function ProfilePage({ member }: { member: Member }) {
         </section>
         <section className="profile-card profile-memberships" aria-labelledby="profile-memberships-heading">
           <div className="profile-section-head"><h2 id="profile-memberships-heading"><Dumbbell size={20} aria-hidden="true" /> Gym memberships</h2><Link className="section-link" href="/memberships/">All passes <ArrowUpRight size={16} aria-hidden="true" /></Link></div>
-          {memberships[member.id].map((pass) => <div className="profile-pass" key={pass.id}><div><strong>{pass.gym}</strong><small>{pass.plan} · {pass.expiry}</small></div><StatusPill status={pass.status} /></div>)}
+          {memberPasses.map((pass) => <div className="profile-pass" key={pass.id}><div><strong>{pass.gym}</strong><small>{pass.plan} · {pass.expiry}</small></div><StatusPill status={pass.status} /></div>)}
         </section>
       </div>
     </>

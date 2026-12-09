@@ -14,9 +14,9 @@ export function ShopPage() {
   const [filter, setFilter] = useState(filters[0]);
   const [cartOpen, setCartOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const { cart } = useMemberData();
+  const { cart, orders } = useMemberData();
   const changeQuantity = useFitness((state) => state.changeQuantity);
-  const clearCart = useFitness((state) => state.clearCart);
+  const checkout = useFitness((state) => state.checkout);
   const items = products.filter((product) => cart[product.id] > 0);
   const count = items.reduce((sum, item) => sum + cart[item.id], 0);
   const total = items.reduce((sum, item) => sum + item.price * cart[item.id], 0);
@@ -39,6 +39,7 @@ export function ShopPage() {
           </article>
         ))}
       </div>
+      {orders.length > 0 && <section className="surface-panel order-history"><h2>Recent orders</h2>{orders.map((order) => <div className="order-line" key={order.id}><div><strong>{order.items.map((item) => item.quantity + " × " + item.name).join(", ")}</strong><small>{order.date} · Demo order</small></div><b>{money.format(order.total)}</b></div>)}</section>}
       <AppDrawer open={cartOpen} onOpenChange={setCartOpen} title={confirmed ? "Order placed" : "Your bag"} description={confirmed ? "Your demo order is complete." : "Review your items before demo checkout."}>
         {confirmed ? <div className="order-complete"><CheckCircle2 size={42} /><p>No payment was collected.</p><Button className="full-button" onClick={() => setCartOpen(false)}>Continue shopping</Button></div>
           : items.length ? <>
@@ -52,7 +53,7 @@ export function ShopPage() {
               </div>
             </div>)}</div>
             <div className="cart-total"><span>Total</span><strong>{money.format(total)}</strong></div>
-            <Button className="full-button" onClick={() => { clearCart(); setConfirmed(true); toast.success("Demo order placed"); }}>Place demo order</Button>
+            <Button className="full-button" onClick={() => { checkout(); setConfirmed(true); toast.success("Demo order placed"); }}>Place demo order</Button>
           </> : <div className="empty-state">Your bag is empty.</div>}
       </AppDrawer>
     </>

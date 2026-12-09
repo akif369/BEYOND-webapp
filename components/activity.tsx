@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Clock3, Dumbbell, Flame, Target } from "lucide-react";
+import { useState } from "react";
+import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Clock3, Dumbbell, Flame, Plus, Target } from "lucide-react";
 import { createColumnHelper, flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { workouts, type Member } from "@/lib/data";
-import { useMemberData } from "@/lib/store";
-import { activitySummary, displayDay, displayLogDate, useActivityDate } from "@/lib/activity";
+import { Button } from "@/components/ui/button";
+import { AppDrawer } from "@/components/ui/drawer";
+import { toast } from "sonner";
+import { gymDate } from "@/lib/member-passes";
+import { type Member } from "@/lib/data";
+import { useFitness } from "@/lib/store";
+import { activitySummary, displayDay, displayLogDate, useActivityDate, useWorkoutHistory } from "@/lib/activity";
 
 const periods = ["Week", "Month"] as const;
 type Period = (typeof periods)[number];
@@ -20,15 +24,13 @@ const columns = [
 
 export function ActivityPage({ member }: { member: Member }) {
   const [period, setPeriod] = useState<Period>("Week");
-  const { activity } = useMemberData();
+  const history = useWorkoutHistory(member);
+  const [day, setDay] = useState("");
+  const [logOpen, setLogOpen] = useState(false);
+  const logActivity = useFitness((s) => s.logActivity);
   const date = useActivityDate();
-  const summary = activitySummary(member, activity, date, period);
-  const history = useMemo(() => [
-    ...activity,
-    { id: "sample-1", title: workouts[0].title, date: "2026-12-02T10:00:00+05:30", minutes: 32 },
-    { id: "sample-2", title: workouts[1].title, date: "2026-12-01T10:00:00+05:30", minutes: 18 },
-    { id: "sample-3", title: workouts[2].title, date: "2026-11-30T10:00:00+05:30", minutes: 24 },
-  ].slice(0, activity.length + Math.min(3, member.series)), [activity, member.series]);
+  const summary = activitySummary(member, history, date, period);
+  const filtered = day ? history.filter((e) => gymDate(new Date(e.date)) === day) : history;
 
   return (
     <>
@@ -58,7 +60,28 @@ export function ActivityPage({ member }: { member: Member }) {
           </ResponsiveContainer>
         </div>
       </section>
-      <section className="history-section" aria-labelledby="history-heading"><h2 id="history-heading">Recent workouts</h2><HistoryTable entries={history} /></section>
+      <section className="history-section surface-panel" aria-labelledby="history-heading">
+        <div className="library-heading"><h2 id="history-heading">Daily workout history</h2><Button variant="outline" onClick={() => setLogOpen(true)}><Plus size={16}/> Log workout</Button></div>
+        <div className="history-controls"><label>Show date<input type="date" className="field" max={date} value={day} onChange={(e) => setDay(e.target.value)}/></label>
+          <button className="section-link" onClick={() => setDay(date)}>Today</button><button className="section-link" onClick={() => setDay("")}>All dates</button></div>
+        {day && <p className="field-note">{filtered.length} {filtered.length === 1 ? "session" : "sessions"} · {filtered.reduce((sum, e) => sum + e.minutes, 0)} active minutes</p>}
+        {filtered.length ? <HistoryTable entries={filtered}/> : <p className="empty-state">No workouts logged for this day.</p>}
+      </section>
+      <AppDrawer open={logOpen} onOpenChange={setLogOpen} title="Log a workout" description={"Add a completed session for " + member.name + "."}>
+        <form className="form-panel" onSubmit={(e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          const title = String(form.get("title") ?? "").trim();
+          if (!title) { const input = e.currentTarget.elements.namedItem("title") as HTMLInputElement; input.setCustomValidity("Enter a workout name."); input.reportValidity(); return; }
+          const on = String(form.get("date"));
+          logActivity(title, Number(form.get("minutes")), on); setDay(on); setLogOpen(false); toast.success("Workout logged");
+        }}>
+          <label>Workout name<input name="title" required maxLength={80} onChange={(e) => e.currentTarget.setCustomValidity("")}/></label>
+          <div className="form-pair"><label>Date<input type="date" name="date" max={date} defaultValue={day || date} required/></label>
+          <label>Active minutes<input type="number" name="minutes" min={1} max={1440} required/></label></div>
+          <Button type="submit">Save workout log</Button>
+        </form>
+      </AppDrawer>
     </>
   );
 }

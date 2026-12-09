@@ -5,16 +5,21 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Flame, ShoppingBag, Zap } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, Cell, Tooltip } from "recharts";
-import { BodyWorkoutCard, WorkoutDrawer } from "@/components/workouts";
-import { MembershipDetails, MembershipPass } from "@/components/membership-pass";
-import { workouts, type Member, type Workout } from "@/lib/data";
-import { getMemberGymContext, type Gym } from "@/lib/memberships";
-import { useFitness, useMemberData } from "@/lib/store";
-import { activitySummary, displayDay, displayToday, useActivityDate } from "@/lib/activity";
+import { BodyWorkoutCard } from "@/components/workouts";
+import { MembershipPass } from "@/components/membership-pass";
+import { workouts, type Member } from "@/lib/data";
+import { useMemberGymContext, type Gym } from "@/lib/memberships";
+import { assignedWorkoutIds, libraryWorkouts, workoutHref } from "@/lib/training";
+import { useMemberData } from "@/lib/store";
+import { activitySummary, displayDay, displayToday, useActivityDate, useWorkoutHistory } from "@/lib/activity";
 
 export function Dashboard({ member }: { member: Member }) {
   const date = useActivityDate();
-  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
+  const { currentPass } = useMemberGymContext(member);
+  const { session, routines } = useMemberData();
+  const suggestedId = session?.workoutId ?? assignedWorkoutIds(currentPass?.id)[0];
+  const suggested = [...libraryWorkouts, ...routines].find((w) => w.id === suggestedId) ?? workouts[0];
+
   return (
     <>
       <section className="welcome-row">
@@ -24,6 +29,7 @@ export function Dashboard({ member }: { member: Member }) {
         </div>
         <Link className="home-shop" href="/shop/"><ShoppingBag size={17} aria-hidden="true" /> Shop</Link>
       </section>
+      <section className="home-training"><img src={suggested.image} alt=""/><div><p>{session ? "Session in progress" : currentPass?.gym ?? "Gym training"}</p><h2>{suggested.title}</h2><span>{suggested.duration} min · {suggested.level}</span><Link href={workoutHref(suggested.id)}>{session ? "Resume workout" : "View training plan"} <ArrowUpRight size={17}/></Link></div></section>
       <div className="dashboard-grid">
         <MembershipCarousel member={member} />
         <ActivityPreview member={member} date={date} />
@@ -33,16 +39,15 @@ export function Dashboard({ member }: { member: Member }) {
           <h2 id="recommended-heading">Recommended workouts</h2>
           <Link className="section-link" href="/workouts/">All workouts <ArrowUpRight size={17} /></Link>
         </div>
-        <div className="workout-grid">{workouts.map((workout) => <BodyWorkoutCard key={workout.id} workout={workout} onSelect={setSelectedWorkout} />)}</div>
+        <div className="workout-grid">{workouts.map((workout) => <BodyWorkoutCard key={workout.id} workout={workout} />)}</div>
       </section>
-      <WorkoutDrawer workout={selectedWorkout} onClose={() => setSelectedWorkout(null)} />
+
     </>
   );
 }
 
 export function MembershipCarousel({ member }: { member: Member }) {
-  const activeMembership = useFitness((state) => state.activeMembership);
-  const { currentPass, currentGym } = getMemberGymContext(member, activeMembership);
+  const { currentPass, currentGym } = useMemberGymContext(member);
 
   return (
     <section className="membership-section" aria-label={currentGym ? `Your passes at ${currentGym.name}` : "Your passes"} aria-roledescription="carousel">
@@ -59,7 +64,6 @@ export function MembershipCarousel({ member }: { member: Member }) {
 
 function GymPasses({ entries, initialPassId }: { entries: Gym["entries"]; initialPassId?: string }) {
   const [selectedPassId, setSelectedPassId] = useState(initialPassId);
-  const [detail, setDetail] = useState<Gym["entries"][number] | null>(null);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const index = Math.max(0, entries.findIndex(({ pass }) => pass.id === selectedPassId));
   const entry = entries[index];
@@ -76,7 +80,7 @@ function GymPasses({ entries, initialPassId }: { entries: Gym["entries"]; initia
       }} onTouchCancel={() => setTouchStart(null)}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={pass.id} className="membership-slide" initial={{ opacity: 0, x: 11 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -11 }} transition={{ duration: 0.16 }} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${entries.length}`}>
-            <MembershipPass pass={pass} memberName={person.name} onView={() => setDetail(entry)} />
+            <MembershipPass pass={pass} memberName={person.name} />
           </motion.div>
         </AnimatePresence>
       </div>
@@ -87,13 +91,13 @@ function GymPasses({ entries, initialPassId }: { entries: Gym["entries"]; initia
           <button className="icon-button" type="button" onClick={() => move(1)} aria-label="Next membership"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
       </div>}
-      <MembershipDetails member={detail?.person ?? person} pass={detail?.pass ?? null} onClose={() => setDetail(null)} />
+
     </>
   );
 }
 
 function ActivityPreview({ member, date }: { member: Member; date: string }) {
-  const { activity } = useMemberData();
+  const activity = useWorkoutHistory(member);
   const { minutes, bars } = activitySummary(member, activity, date);
   const progress = Math.round(minutes / member.goal * 100);
 
