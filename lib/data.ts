@@ -13,10 +13,10 @@ export type Membership = {
 };
 
 export const members = [
-  { id: "alex", name: "Alex Morgan", role: "Primary member", initials: "AM", color: "#dce9cc", phone: demoPhone, visits: [3, 6, 4, 8, 5, 7, 4], minutes: 148, goal: 200, series: 4 },
+  { id: "alex", name: "Alex Morgan", role: "Primary member", initials: "AM", color: "#f6dfc6", phone: demoPhone, visits: [3, 6, 4, 8, 5, 7, 4], minutes: 148, goal: 200, series: 4 },
   { id: "jamie", name: "Jamie Morgan", role: "Linked member", initials: "JM", color: "#f7dbc8", phone: demoPhone, visits: [2, 5, 3, 4, 8, 4, 6], minutes: 112, goal: 180, series: 3 },
-  { id: "riley", name: "Riley Morgan", role: "Linked member", initials: "RM", color: "#e0d8f7", phone: demoPhone, visits: [1, 4, 2, 5, 2, 6, 4], minutes: 86, goal: 150, series: 2 },
-  { id: "taylor", name: "Taylor Brooks", role: "Primary member", initials: "TB", color: "#d5e6ed", phone: "9123456780", visits: [3, 4, 2, 6, 3, 5, 2], minutes: 94, goal: 160, series: 3 },
+  { id: "riley", name: "Riley Morgan", role: "Linked member", initials: "RM", color: "#eadfe8", phone: demoPhone, visits: [1, 4, 2, 5, 2, 6, 4], minutes: 86, goal: 150, series: 2 },
+  { id: "taylor", name: "Taylor Brooks", role: "Primary member", initials: "TB", color: "#e6e0da", phone: "9123456780", visits: [3, 4, 2, 6, 3, 5, 2], minutes: 94, goal: 160, series: 3 },
 ];
 
 export type Member = (typeof members)[number];
@@ -39,9 +39,9 @@ export const memberships: Record<string, Membership[]> = {
 };
 
 export const workouts = [
-  { id: "strength", title: "Upper Body Strength", category: "Strength", level: "Intermediate", duration: 32, image: "/assets/strength.webp", color: "#899443", description: "Build stronger shoulders, arms, and back with a focused dumbbell session.", exercises: ["Arm circles and warm-up", "Dumbbell shoulder press", "Bent-over rows", "Alternating bicep curls"] },
-  { id: "flow", title: "Mobility Reset", category: "Mobility", level: "All levels", duration: 18, image: "/assets/stretch.webp", color: "#e8a185", description: "Ease tight hips and shoulders with a slow, full-body mobility flow.", exercises: ["Cat-cow stretch", "Low lunge", "Seated rotation", "Child’s pose"] },
-  { id: "cardio", title: "Cardio Burn", category: "Cardio", level: "Beginner", duration: 24, image: "/assets/cardio.webp", color: "#a3d3c1", description: "Find your rhythm with intervals that build endurance at your own pace.", exercises: ["Easy walk warm-up", "Steady jog", "Run and walk intervals", "Cool down walk"] },
+  { id: "strength", title: "Upper Body Strength", category: "Strength", level: "Intermediate", duration: 32, image: "/assets/strength.webp", color: "#ffcd8e", description: "Build stronger shoulders, arms, and back with a focused dumbbell session.", exercises: ["Arm circles and warm-up", "Dumbbell shoulder press", "Bent-over rows", "Alternating bicep curls"] },
+  { id: "flow", title: "Mobility Reset", category: "Mobility", level: "All levels", duration: 18, image: "/assets/stretch.webp", color: "#f5b29d", description: "Ease tight hips and shoulders with a slow, full-body mobility flow.", exercises: ["Cat-cow stretch", "Low lunge", "Seated rotation", "Child’s pose"] },
+  { id: "cardio", title: "Cardio Burn", category: "Cardio", level: "Beginner", duration: 24, image: "/assets/cardio.webp", color: "#e9d6c7", description: "Find your rhythm with intervals that build endurance at your own pace.", exercises: ["Easy walk warm-up", "Steady jog", "Run and walk intervals", "Cool down walk"] },
 ];
 
 export type Workout = (typeof workouts)[number];

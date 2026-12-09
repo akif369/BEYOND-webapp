@@ -34,9 +34,9 @@ export function ActivityPage({ member }: { member: Member }) {
     <>
       <div className="page-intro"><div className="section-kicker"><Activity size={15} /> YOUR PROGRESS</div><h1>Activity<span>.</span></h1><p>See the minutes you’ve put in and how they add up.</p></div>
       <div className="stats-grid">
-        <Stat icon={<Clock3 size={20} />} label="Active minutes" value={`${summary.minutes} min`} tone="lime" />
-        <Stat icon={<Dumbbell size={20} />} label="Sessions" value={String(summary.sessions)} tone="clay" />
-        <Stat icon={<Target size={20} />} label={`${period === "Week" ? "Weekly" : "Monthly"} goal`} value={`${Math.round(summary.minutes / summary.goal * 100)}%`} tone="pine" />
+        <Stat icon={<Clock3 size={20} />} label="Active minutes" value={`${summary.minutes} min`} tone="amber" />
+        <Stat icon={<Dumbbell size={20} />} label="Sessions" value={String(summary.sessions)} tone="coral" />
+        <Stat icon={<Target size={20} />} label={`${period === "Week" ? "Weekly" : "Monthly"} goal`} value={`${Math.round(summary.minutes / summary.goal * 100)}%`} tone="neutral" />
       </div>
       <section className="chart-panel" aria-labelledby="active-time-heading">
         <div className="chart-heading"><div><div className="section-kicker"><Flame size={15} /> ACTIVE TIME</div><h2 id="active-time-heading">Minutes in motion</h2></div>
@@ -47,12 +47,12 @@ export function ActivityPage({ member }: { member: Member }) {
         <div className="main-chart" role="img" aria-label={summary.bars.map(({ day, minutes }) => `${day} ${minutes} active minutes`).join(", ")}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <BarChart data={summary.bars} margin={{ top: 8, right: 5, bottom: 0, left: -14 }}>
-              <CartesianGrid vertical={false} stroke="#353a31" />
-              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#b9bdb3", fontSize: 12 }} tickMargin={11} />
-              <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#b9bdb3", fontSize: 12 }} />
-              <Tooltip cursor={{ fill: "#ffffff12" }} formatter={(value) => [`${value} min`, "Active"]} contentStyle={{ color: "#171b16", borderRadius: 12, border: 0 }} />
+              <CartesianGrid vertical={false} stroke="var(--line)" />
+              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} tickMargin={11} />
+              <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} />
+              <Tooltip cursor={{ fill: "var(--accent-soft)" }} formatter={(value) => [`${value} min`, "Active"]} contentStyle={{ color: "var(--ink)", borderRadius: 12, border: "1px solid var(--line)" }} />
               <Bar dataKey="minutes" maxBarSize={66} radius={[9, 9, 4, 4]} isAnimationActive={false}>
-                {summary.bars.map(({ day }, index) => <Cell key={day} fill={period === "Week" ? (day === displayDay(date) ? "#e0fc78" : "#787e70") : (index === summary.bars.length - 1 ? "#e0fc78" : "#787e70")} />)}
+                {summary.bars.map(({ day }, index) => <Cell key={day} fill={period === "Week" ? (day === displayDay(date) ? "var(--accent)" : "var(--chart-secondary)") : (index === summary.bars.length - 1 ? "var(--accent)" : "var(--chart-secondary)")} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>

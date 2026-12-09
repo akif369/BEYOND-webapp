@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Bell, Check, ChevronDown, Dumbbell, House, LogIn, ShoppingBag, UserRound, Users, Zap } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState, ViewTransition, type ReactNode } from "react";
+import { Activity, Bell, ChartNoAxesColumnIncreasing, Check, ChevronDown, Dumbbell, House, LogIn, ShoppingBag, UserRound, Users, Zap } from "lucide-react";
+import { useGlass } from "glassy-liquid/react";
+import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { AppDrawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,15 @@ import { demoPhone, members, memberships, type Member } from "@/lib/data";
 import { navigation, type FitnessPage } from "@/lib/navigation";
 import { useFitness, useMemberData } from "@/lib/store";
 
-const navIcons = { home: House, workouts: Dumbbell, activity: Activity, shop: ShoppingBag, profile: UserRound };
+const navIcons = { home: House, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, shop: ShoppingBag, profile: UserRound };
+const menuTransition = ["fitness-menu"];
+const MemberContext = createContext<Member | null>(null);
+
+export function useCurrentMember() {
+  const member = useContext(MemberContext);
+  if (!member) throw new Error("useCurrentMember requires FitnessShell");
+  return member;
+}
 
 export function Brand({ href = "/" }: { href?: string }) {
   return (
@@ -60,7 +69,10 @@ export function MemberSwitcher({ member, compact = false }: { member: Member; co
   );
 }
 
-export function FitnessShell({ page, children }: { page: FitnessPage; children: (member: Member) => ReactNode }) {
+export function FitnessShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const page = navigation.find(({ href }) => href === pathname || href === `${pathname}/`)?.id;
+  const transitionTypes = useReducedMotion() ? undefined : menuTransition;
   const phone = useFitness((state) => state.phone);
   const activeMember = useFitness((state) => state.activeMember);
   const router = useRouter();
@@ -81,26 +93,61 @@ export function FitnessShell({ page, children }: { page: FitnessPage; children: 
 
   return (
     <MotionConfig reducedMotion="user">
-      <Header page={page} member={member} />
+      <Header page={page} member={member} transitionTypes={transitionTypes} />
       <main id="main-content" className="main-wrap">
-        <motion.div key={`${page}-${member.id}`} initial={{ opacity: 0.82, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.23 }}>
-          {children(member)}
-        </motion.div>
+        <ViewTransition default="none" update={{ default: "none", "fitness-menu": "fitness-page-transition" }}>
+          <div>
+            <div className="fitness-page-content" key={`${pathname}-${member.id}`}>
+              <MemberContext.Provider value={member}>{children}</MemberContext.Provider>
+            </div>
+          </div>
+        </ViewTransition>
         <footer className="app-footer"><span>BeyondMatrix Fitness Club</span><span>{phone === demoPhone ? "Demo account" : member.name}</span></footer>
       </main>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navigation.map((item) => (
-          <Link key={item.id} href={item.href} aria-current={page === item.id ? "page" : undefined} className={page === item.id ? "mobile-active" : undefined}>
-            <span className="mobile-icon"><img src={`/assets/nav-${item.id}.webp`} alt="" width={38} height={34} /></span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
-      </nav>
+      <MobileNav page={page} transitionTypes={transitionTypes} />
     </MotionConfig>
   );
 }
 
-function Header({ page, member }: { page: FitnessPage; member: Member }) {
+function MobileNav({ page, transitionTypes }: { page?: FitnessPage; transitionTypes?: string[] }) {
+  const glassRef = useRef<HTMLSpanElement>(null);
+  useGlass(glassRef, {
+    appearance: "dark",
+    material: "regular",
+    radius: "capsule",
+    refraction: 14,
+    blur: 13,
+    specular: 0.55,
+    shadow: false,
+  });
+
+  return (
+    <motion.nav
+      className="mobile-nav"
+      aria-label="Mobile navigation"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 29 }}
+    >
+      <span className="mobile-nav-glass" aria-hidden="true"><span ref={glassRef} /></span>
+      {navigation.map((item) => {
+        const Icon = navIcons[item.id];
+        const active = page === item.id;
+        return (
+          <Link key={item.id} href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined}>
+            <motion.span className="mobile-icon" whileTap={{ scale: .92 }} aria-hidden="true">
+              {active && <motion.span className="mobile-active-glow" layoutId="mobile-active-glow" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+              <Icon size={20} strokeWidth={active ? 2.25 : 1.8} />
+            </motion.span>
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </motion.nav>
+  );
+}
+
+function Header({ page, member, transitionTypes }: { page?: FitnessPage; member: Member; transitionTypes?: string[] }) {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const { noticesRead } = useMemberData();
   const readNotices = useFitness((state) => state.readNotices);
@@ -113,7 +160,7 @@ function Header({ page, member }: { page: FitnessPage; member: Member }) {
         <nav className="desktop-nav" aria-label="Main navigation">
           {navigation.map((item) => {
             const Icon = navIcons[item.id];
-            return <Link key={item.id} href={item.href} aria-current={page === item.id ? "page" : undefined}><Icon size={17} />{item.label}</Link>;
+            return <Link key={item.id} href={item.href} transitionTypes={transitionTypes} aria-current={page === item.id ? "page" : undefined}><Icon size={17} />{item.label}</Link>;
           })}
         </nav>
         <div className="header-actions">

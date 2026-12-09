@@ -130,10 +130,10 @@ function ActivityPreview({ member, date }: { member: Member; date: string }) {
         <div className="mini-chart" role="img" aria-label={bars.map(({ day, minutes }) => `${day} ${minutes} active minutes`).join(", ")}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <BarChart data={bars} margin={{ top: 3, right: 0, left: 0, bottom: 0 }}>
-              <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "#a1a59b", fontSize: 11 }} tickMargin={8} />
-              <Tooltip cursor={{ fill: "#ffffff12" }} formatter={(value) => [`${value} min`, "Active"]} contentStyle={{ borderRadius: 12, border: 0, color: "#191d17" }} labelStyle={{ color: "#191d17" }} />
-              <Bar dataKey="minutes" maxBarSize={29} radius={[6, 6, 6, 6]} background={{ fill: "#30352c", radius: 6 }} isAnimationActive={false}>
-                {bars.map(({ day }) => <Cell key={day} fill={day === displayDay(date) ? "#dffe79" : "#696e61"} />)}
+              <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} tickMargin={8} />
+              <Tooltip cursor={{ fill: "var(--accent-soft)" }} formatter={(value) => [`${value} min`, "Active"]} contentStyle={{ borderRadius: 12, border: "1px solid var(--line)", color: "var(--ink)" }} labelStyle={{ color: "var(--ink)" }} />
+              <Bar dataKey="minutes" maxBarSize={29} radius={[6, 6, 6, 6]} background={{ fill: "var(--surface-soft)", radius: 6 }} isAnimationActive={false}>
+                {bars.map(({ day }) => <Cell key={day} fill={day === displayDay(date) ? "var(--accent)" : "var(--chart-secondary)"} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
