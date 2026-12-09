@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { demoPhone, members } from "@/lib/data";
+import { demoPhone, members, memberships } from "@/lib/data";
 
 type ActivityEntry = { id: string; title: string; date: string; minutes: number };
 type MemberData = {
@@ -17,10 +17,11 @@ export const emptyMemberData: MemberData = { favorites: [], cart: {}, activity: 
 type FitnessStore = {
   phone: string | null;
   activeMember: string;
+  activeMembership: string | null;
   memberData: Record<string, MemberData>;
   signIn: (phone: string) => boolean;
   signOut: () => void;
-  switchMember: (id: string) => void;
+  switchMember: (id: string, membershipId?: string) => void;
   toggleFavorite: (id: string) => void;
   changeQuantity: (id: string, change: number) => void;
   clearCart: () => void;
@@ -37,16 +38,19 @@ export const useFitness = create<FitnessStore>()(persist((set, get) => {
   return {
     phone: demoPhone,
     activeMember: "alex",
+    activeMembership: null,
     memberData: {},
     signIn: (phone) => {
       const member = members.find((candidate) => candidate.phone === phone);
       if (!member) return false;
-      set({ phone, activeMember: member.id });
+      set({ phone, activeMember: member.id, activeMembership: null });
       return true;
     },
-    signOut: () => set({ phone: null, activeMember: "" }),
-    switchMember: (id) => {
-      if (members.some((member) => member.id === id && member.phone === get().phone)) set({ activeMember: id });
+    signOut: () => set({ phone: null, activeMember: "", activeMembership: null }),
+    switchMember: (id, membershipId) => {
+      if (!members.some((member) => member.id === id && member.phone === get().phone)) return;
+      if (membershipId && !memberships[id]?.some(({ id }) => id === membershipId)) return;
+      set({ activeMember: id, activeMembership: membershipId ?? null });
     },
     toggleFavorite: (id) => updateMember((data) => ({
       ...data,
@@ -69,7 +73,7 @@ export const useFitness = create<FitnessStore>()(persist((set, get) => {
 }, {
   name: "beyondmatrix-fitness-v1",
   skipHydration: true,
-  partialize: ({ phone, activeMember, memberData }) => ({ phone, activeMember, memberData }),
+  partialize: ({ phone, activeMember, activeMembership, memberData }) => ({ phone, activeMember, activeMembership, memberData }),
 }));
 
 export function useMemberData() {

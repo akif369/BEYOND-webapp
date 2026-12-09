@@ -6,12 +6,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { Activity, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, CreditCard, Dumbbell, Flame, MapPin, Zap } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, Cell, Tooltip } from "recharts";
 import { BodyWorkoutCard, WorkoutDrawer } from "@/components/workouts";
-import { Avatar, MemberSwitcher } from "@/components/fitness-shell";
+import { GymSwitcher } from "@/components/gym-switcher";
+import { Avatar, StatusPill } from "@/components/membership-ui";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
 import { AppDrawer } from "@/components/ui/drawer";
 import { memberships, workouts, type Member, type Membership, type Workout } from "@/lib/data";
-import { useMemberData } from "@/lib/store";
+import { useFitness, useMemberData } from "@/lib/store";
 import { activitySummary, displayDay, displayToday, useActivityDate } from "@/lib/activity";
 
 export function Dashboard({ member }: { member: Member }) {
@@ -25,7 +26,7 @@ export function Dashboard({ member }: { member: Member }) {
           <h1>Hey, {member.name.split(" ")[0]}<span>.</span></h1>
           <p>Here’s what’s happening with your fitness today.</p>
         </div>
-        <MemberSwitcher member={member} />
+        <GymSwitcher member={member} />
       </section>
       <div className="dashboard-grid">
         <MembershipCarousel member={member} />
@@ -44,12 +45,15 @@ export function Dashboard({ member }: { member: Member }) {
 }
 
 export function MembershipCarousel({ member }: { member: Member }) {
-  const passes = memberships[member.id];
-  const [index, setIndex] = useState(0);
+  const passes = memberships[member.id] ?? [];
+  const activeMembership = useFitness((state) => state.activeMembership);
+  const switchMember = useFitness((state) => state.switchMember);
   const [detail, setDetail] = useState<Membership | null>(null);
   const [touchStart, setTouchStart] = useState<number | null>(null);
+  const index = Math.max(0, passes.findIndex(({ id }) => id === activeMembership));
   const pass = passes[index];
-  const move = (step: number) => setIndex((current) => (current + step + passes.length) % passes.length);
+  const showPass = (position: number) => switchMember(member.id, passes[position].id);
+  const move = (step: number) => showPass((index + step + passes.length) % passes.length);
 
   return (
     <section className="membership-section" aria-label="Your membership carousel" aria-roledescription="carousel">
@@ -60,7 +64,7 @@ export function MembershipCarousel({ member }: { member: Member }) {
           <button className="icon-button" type="button" onClick={() => move(1)} aria-label="Next membership"><ChevronRight size={18} /></button>
         </div>}
       </div>
-      <div className="membership-stage" onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={(event) => {
+      {pass ? <div className="membership-stage" onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={(event) => {
         if (touchStart === null) return;
         const distance = touchStart - event.changedTouches[0].clientX;
         if (Math.abs(distance) > 45) move(distance > 0 ? 1 : -1);
@@ -87,9 +91,9 @@ export function MembershipCarousel({ member }: { member: Member }) {
             </div>
           </motion.article>
         </AnimatePresence>
-      </div>
+      </div> : <div className="empty-state">No gym memberships are linked to this profile.</div>}
       {passes.length > 1 && <div className="carousel-dots" aria-label="Select membership">
-        {passes.map((item, position) => <button key={item.id} className={position === index ? "selected" : ""} type="button" aria-label={`Show ${item.gym}`} aria-pressed={position === index} onClick={() => setIndex(position)} />)}
+        {passes.map((item, position) => <button key={item.id} className={position === index ? "selected" : ""} type="button" aria-label={`Show ${item.gym}`} aria-pressed={position === index} onClick={() => showPass(position)} />)}
       </div>}
       <AppDrawer open={!!detail} onOpenChange={(open) => !open && setDetail(null)} title={detail?.gym ?? "Membership"} description={detail?.plan ?? ""}>
         {detail && <>
@@ -104,10 +108,6 @@ export function MembershipCarousel({ member }: { member: Member }) {
       </AppDrawer>
     </section>
   );
-}
-
-export function StatusPill({ status }: { status: Membership["status"] }) {
-  return <span className={`status-pill status-${status.toLowerCase().replaceAll(" ", "-")}`}><i />{status}</span>;
 }
 
 function ActivityPreview({ member, date }: { member: Member; date: string }) {

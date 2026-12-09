@@ -8,7 +8,7 @@ import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Brand } from "@/components/fitness-shell";
+import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { demoCode, demoPhone, members, normalizePhone } from "@/lib/data";
 import { useFitness } from "@/lib/store";

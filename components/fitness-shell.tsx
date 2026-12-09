@@ -2,20 +2,18 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, ViewTransition, type ReactNode } from "react";
-import { Activity, Bell, ChartNoAxesColumnIncreasing, Check, ChevronDown, Dumbbell, House, LogIn, ShoppingBag, UserRound, Users, Zap } from "lucide-react";
-import { useGlass } from "glassy-liquid/react";
-import { motion, MotionConfig, useReducedMotion } from "motion/react";
-import { toast } from "sonner";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, Bell, ChartNoAxesColumnIncreasing, Dumbbell, House, ShoppingBag, UserRound } from "lucide-react";
+import { MotionConfig } from "motion/react";
+import { Brand } from "@/components/brand";
+import { GymSwitcher } from "@/components/gym-switcher";
 import { AppDrawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { demoPhone, members, memberships, type Member } from "@/lib/data";
 import { navigation, type FitnessPage } from "@/lib/navigation";
 import { useFitness, useMemberData } from "@/lib/store";
 
 const navIcons = { home: House, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, shop: ShoppingBag, profile: UserRound };
-const menuTransition = ["fitness-menu"];
 const MemberContext = createContext<Member | null>(null);
 
 export function useCurrentMember() {
@@ -24,59 +22,27 @@ export function useCurrentMember() {
   return member;
 }
 
-export function Brand({ href = "/" }: { href?: string }) {
-  return (
-    <Link href={href} className="brand" aria-label="BeyondMatrix home">
-      <span className="brand-mark"><Zap size={22} fill="currentColor" strokeWidth={2.4} /></span>
-      <span className="brand-text">Beyond<span>Matrix</span><small>FITNESS CLUB</small></span>
-    </Link>
-  );
-}
-
-export function Avatar({ member, className }: { member: Member; className?: string }) {
-  return <span aria-hidden="true" className={`avatar ${className ?? ""}`} style={{ background: member.color }}>{member.initials}</span>;
-}
-
-export function MemberSwitcher({ member, compact = false }: { member: Member; compact?: boolean }) {
-  const switchMember = useFitness((state) => state.switchMember);
-  const linked = members.filter(({ phone }) => member.phone === phone);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className={compact ? "member-trigger member-compact" : "member-trigger"} aria-label="Switch member">
-          <Avatar member={member} />
-          {!compact && <span><small>Viewing member</small><strong>{member.name}</strong></span>}
-          <ChevronDown size={15} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuLabel><Users size={15} /> Linked members · {linked.length}</DropdownMenuLabel>
-        {linked.map((person) => (
-          <DropdownMenuItem key={person.id} onSelect={() => {
-            if (person.id === member.id) return;
-            switchMember(person.id);
-            toast.success(`Now viewing ${person.name}`);
-          }}>
-            <Avatar member={person} />
-            <span className="menu-person"><strong>{person.name}</strong><small>{person.role}</small></span>
-            {person.id === member.id && <Check className="menu-check" size={16} aria-label="Selected" />}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link href="/login/"><LogIn size={16} /> Sign in with a phone</Link></DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 export function FitnessShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const page = navigation.find(({ href }) => href === pathname || href === `${pathname}/`)?.id;
-  const transitionTypes = useReducedMotion() ? undefined : menuTransition;
+  const pageIndex = navigation.findIndex(({ href }) => href === pathname || href === `${pathname}/`);
+  const page = navigation[pageIndex]?.id;
+  const previousPageIndex = useRef(pageIndex);
+  const routeContent = useRef<HTMLDivElement>(null);
   const phone = useFitness((state) => state.phone);
   const activeMember = useFitness((state) => state.activeMember);
   const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
+
+  useLayoutEffect(() => {
+    const fromIndex = previousPageIndex.current;
+    previousPageIndex.current = pageIndex;
+    const content = routeContent.current;
+    if (!content || fromIndex < 0 || pageIndex < 0 || fromIndex === pageIndex) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    content.dataset.routeDirection = pageIndex > fromIndex ? "forward" : "backward";
+    return () => { delete content.dataset.routeDirection; };
+  }, [pageIndex]);
 
   useEffect(() => {
     Promise.resolve(useFitness.persist.rehydrate()).finally(() => setHydrated(true));
@@ -93,61 +59,43 @@ export function FitnessShell({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Header page={page} member={member} transitionTypes={transitionTypes} />
-      <main id="main-content" className="main-wrap">
-        <ViewTransition default="none" update={{ default: "none", "fitness-menu": "fitness-page-transition" }}>
-          <div>
-            <div className="fitness-page-content" key={`${pathname}-${member.id}`}>
-              <MemberContext.Provider value={member}>{children}</MemberContext.Provider>
-            </div>
-          </div>
-        </ViewTransition>
+      <Header page={page} member={member} />
+      <PrimaryNav page={page} placement="mobile" />
+      <main id="main-content" className="main-wrap" tabIndex={-1}>
+        <div ref={routeContent} key={pageIndex} className="fitness-page-content" onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget && event.animationName === "fitness-route-enter") {
+            delete event.currentTarget.dataset.routeDirection;
+          }
+        }}>
+          <MemberContext.Provider key={member.id} value={member}>{children}</MemberContext.Provider>
+        </div>
         <footer className="app-footer"><span>BeyondMatrix Fitness Club</span><span>{phone === demoPhone ? "Demo account" : member.name}</span></footer>
       </main>
-      <MobileNav page={page} transitionTypes={transitionTypes} />
     </MotionConfig>
   );
 }
 
-function MobileNav({ page, transitionTypes }: { page?: FitnessPage; transitionTypes?: string[] }) {
-  const glassRef = useRef<HTMLSpanElement>(null);
-  useGlass(glassRef, {
-    appearance: "dark",
-    material: "regular",
-    radius: "capsule",
-    refraction: 14,
-    blur: 13,
-    specular: 0.55,
-    shadow: false,
-  });
-
+function PrimaryNav({ page, placement }: {
+  page?: FitnessPage;
+  placement: "desktop" | "mobile";
+}) {
   return (
-    <motion.nav
-      className="mobile-nav"
-      aria-label="Mobile navigation"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 300, damping: 29 }}
-    >
-      <span className="mobile-nav-glass" aria-hidden="true"><span ref={glassRef} /></span>
+    <nav className={`primary-nav ${placement}-nav`} aria-label="Main navigation">
       {navigation.map((item) => {
         const Icon = navIcons[item.id];
         const active = page === item.id;
         return (
-          <Link key={item.id} href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined}>
-            <motion.span className="mobile-icon" whileTap={{ scale: .92 }} aria-hidden="true">
-              {active && <motion.span className="mobile-active-glow" layoutId="mobile-active-glow" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
-              <Icon size={20} strokeWidth={active ? 2.25 : 1.8} />
-            </motion.span>
+          <Link key={item.id} href={item.href} aria-current={active ? "page" : undefined}>
+            <Icon className="nav-icon" size={20} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
             <span>{item.label}</span>
           </Link>
         );
       })}
-    </motion.nav>
+    </nav>
   );
 }
 
-function Header({ page, member, transitionTypes }: { page?: FitnessPage; member: Member; transitionTypes?: string[] }) {
+function Header({ page, member }: { page?: FitnessPage; member: Member }) {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const { noticesRead } = useMemberData();
   const readNotices = useFitness((state) => state.readNotices);
@@ -157,18 +105,13 @@ function Header({ page, member, transitionTypes }: { page?: FitnessPage; member:
       <a className="skip-link" href="#main-content">Skip to content</a>
       <div className="header-wrap">
         <Brand />
-        <nav className="desktop-nav" aria-label="Main navigation">
-          {navigation.map((item) => {
-            const Icon = navIcons[item.id];
-            return <Link key={item.id} href={item.href} transitionTypes={transitionTypes} aria-current={page === item.id ? "page" : undefined}><Icon size={17} />{item.label}</Link>;
-          })}
-        </nav>
+        <PrimaryNav page={page} placement="desktop" />
         <div className="header-actions">
-          <button className="icon-button notification-button" aria-label="Notifications" onClick={() => {
+          <button className="icon-button notification-button" aria-label={noticesRead ? "Notifications" : "Notifications, unread updates"} onClick={() => {
             setNoticesOpen(true);
             readNotices();
-          }}><Bell size={19} />{!noticesRead && <i />}</button>
-          <MemberSwitcher member={member} compact />
+          }}><Bell size={19} aria-hidden="true" />{!noticesRead && <i aria-hidden="true" />}</button>
+          <GymSwitcher member={member} compact />
         </div>
       </div>
       <AppDrawer open={noticesOpen} onOpenChange={setNoticesOpen} title="Notifications" description={`Updates for ${member.name}`}>
