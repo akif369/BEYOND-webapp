@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, Bell, ChartNoAxesColumnIncreasing, Dumbbell, House, ShoppingBag, UserRound } from "lucide-react";
+import { Activity, Bell, ChartNoAxesColumnIncreasing, Dumbbell, House, Ticket, UserRound } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { Brand } from "@/components/brand";
 import { GymSwitcher } from "@/components/gym-switcher";
 import { AppDrawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { demoPhone, members, memberships, type Member } from "@/lib/data";
-import { navigation, type FitnessPage } from "@/lib/navigation";
+import { navigation, primaryNavigation, type FitnessPage } from "@/lib/navigation";
 import { useFitness, useMemberData } from "@/lib/store";
 
-const navIcons = { home: House, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, shop: ShoppingBag, profile: UserRound };
+const navIcons = { home: House, memberships: Ticket, workouts: Dumbbell, activity: ChartNoAxesColumnIncreasing, profile: UserRound };
 const MemberContext = createContext<Member | null>(null);
 
 export function useCurrentMember() {
@@ -81,7 +81,7 @@ function PrimaryNav({ page, placement }: {
 }) {
   return (
     <nav className={`primary-nav ${placement}-nav`} aria-label="Main navigation">
-      {navigation.map((item) => {
+      {primaryNavigation.map((item) => {
         const Icon = navIcons[item.id];
         const active = page === item.id;
         return (

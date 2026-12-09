@@ -3,14 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, CreditCard, Dumbbell, Flame, MapPin, Zap } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Flame, ShoppingBag, Zap } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, Cell, Tooltip } from "recharts";
 import { BodyWorkoutCard, WorkoutDrawer } from "@/components/workouts";
-import { GymSwitcher } from "@/components/gym-switcher";
-import { Avatar, StatusPill } from "@/components/membership-ui";
-import { BorderBeam } from "@/components/ui/border-beam";
-import { Button } from "@/components/ui/button";
-import { AppDrawer } from "@/components/ui/drawer";
+import { MembershipDetails, MembershipPass } from "@/components/membership-pass";
 import { memberships, workouts, type Member, type Membership, type Workout } from "@/lib/data";
 import { useFitness, useMemberData } from "@/lib/store";
 import { activitySummary, displayDay, displayToday, useActivityDate } from "@/lib/activity";
@@ -24,9 +20,8 @@ export function Dashboard({ member }: { member: Member }) {
         <div>
           <div className="date-label"><CalendarDays size={14} /> <span>{displayToday(date)}</span></div>
           <h1>Hey, {member.name.split(" ")[0]}<span>.</span></h1>
-          <p>Here’s what’s happening with your fitness today.</p>
         </div>
-        <GymSwitcher member={member} />
+        <Link className="home-shop" href="/shop/"><ShoppingBag size={17} aria-hidden="true" /> Shop</Link>
       </section>
       <div className="dashboard-grid">
         <MembershipCarousel member={member} />
@@ -34,7 +29,7 @@ export function Dashboard({ member }: { member: Member }) {
       </div>
       <section className="workout-section" aria-labelledby="recommended-heading">
         <div className="section-heading">
-          <div><div className="section-kicker"><Dumbbell size={14} /> TRAINING</div><h2 id="recommended-heading">Recommended workouts</h2></div>
+          <h2 id="recommended-heading">Recommended workouts</h2>
           <Link className="section-link" href="/workouts/">All workouts <ArrowUpRight size={17} /></Link>
         </div>
         <div className="workout-grid">{workouts.map((workout) => <BodyWorkoutCard key={workout.id} workout={workout} onSelect={setSelectedWorkout} />)}</div>
@@ -58,11 +53,8 @@ export function MembershipCarousel({ member }: { member: Member }) {
   return (
     <section className="membership-section" aria-label="Your membership carousel" aria-roledescription="carousel">
       <div className="section-heading membership-heading">
-        <div><div className="section-kicker"><CreditCard size={15} /> GYM ACCESS</div><h2>Your memberships</h2></div>
-        {passes.length > 1 && <div className="carousel-actions">
-          <button className="icon-button" type="button" onClick={() => move(-1)} aria-label="Previous membership"><ChevronLeft size={18} /></button>
-          <button className="icon-button" type="button" onClick={() => move(1)} aria-label="Next membership"><ChevronRight size={18} /></button>
-        </div>}
+        <h2>Your passes</h2>
+        <Link className="section-link" href="/memberships/">All passes <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </div>
       {pass ? <div className="membership-stage" onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={(event) => {
         if (touchStart === null) return;
@@ -71,41 +63,19 @@ export function MembershipCarousel({ member }: { member: Member }) {
         setTouchStart(null);
       }} onTouchCancel={() => setTouchStart(null)}>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.article key={pass.id} className={`membership-card pass-${pass.theme}`} initial={{ opacity: 0, x: 11 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -11 }} transition={{ duration: 0.16 }} aria-roledescription="slide" aria-label={`${index + 1} of ${passes.length}`}>
-            <img className="membership-image" src={pass.image} alt="" fetchPriority="high" />
-            <div className="membership-overlay" />
-            <BorderBeam />
-            <div className="membership-top">
-              <span className="pass-icon"><Dumbbell size={22} /></span>
-              <StatusPill status={pass.status} />
-            </div>
-            <div className="membership-content">
-              <p className="pass-plan">{pass.plan}</p>
-              <h3>{pass.gym}</h3>
-              <p className="pass-location"><MapPin size={14} />{pass.location}</p>
-              <div className="membership-divider" />
-              <div className="membership-bottom">
-                <div><span>{pass.status === "Expired" ? "Expired on" : "Valid until"}</span><strong>{pass.expiry}</strong></div>
-                <Button variant="ghost" className="pass-button" onClick={() => setDetail(pass)}>View membership <ArrowUpRight size={15} /></Button>
-              </div>
-            </div>
-          </motion.article>
+          <motion.div key={pass.id} className="membership-slide" initial={{ opacity: 0, x: 11 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -11 }} transition={{ duration: 0.16 }} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${passes.length}`}>
+            <MembershipPass pass={pass} onView={() => setDetail(pass)} />
+          </motion.div>
         </AnimatePresence>
       </div> : <div className="empty-state">No gym memberships are linked to this profile.</div>}
-      {passes.length > 1 && <div className="carousel-dots" aria-label="Select membership">
-        {passes.map((item, position) => <button key={item.id} className={position === index ? "selected" : ""} type="button" aria-label={`Show ${item.gym}`} aria-pressed={position === index} onClick={() => showPass(position)} />)}
+      {passes.length > 1 && <div className="pass-pagination">
+        <span aria-live="polite">Pass {index + 1} of {passes.length}</span>
+        <div className="carousel-actions">
+          <button className="icon-button" type="button" onClick={() => move(-1)} aria-label="Previous membership"><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button className="icon-button" type="button" onClick={() => move(1)} aria-label="Next membership"><ChevronRight size={18} aria-hidden="true" /></button>
+        </div>
       </div>}
-      <AppDrawer open={!!detail} onOpenChange={(open) => !open && setDetail(null)} title={detail?.gym ?? "Membership"} description={detail?.plan ?? ""}>
-        {detail && <>
-          <div className="detail-member"><Avatar member={member} /><strong>{member.name}</strong><StatusPill status={detail.status} /></div>
-          <dl className="detail-list">
-            <div><dt>Membership ID</dt><dd>{detail.id}</dd></div>
-            <div><dt>Gym location</dt><dd>{detail.location}</dd></div>
-            <div><dt>{detail.status === "Expired" ? "Expired on" : "Valid until"}</dt><dd>{detail.expiry}</dd></div>
-          </dl>
-          <Button className="full-button" onClick={() => setDetail(null)}>Done</Button>
-        </>}
-      </AppDrawer>
+      <MembershipDetails member={member} pass={detail} onClose={() => setDetail(null)} />
     </section>
   );
 }
@@ -118,8 +88,8 @@ function ActivityPreview({ member, date }: { member: Member; date: string }) {
   return (
     <section className="activity-section">
       <div className="section-heading membership-heading">
-        <div><div className="section-kicker"><Activity size={15} /> YOUR PROGRESS</div><h2>Weekly activity</h2></div>
-        <Link className="icon-button" href="/activity/" aria-label="Open weekly activity"><ArrowUpRight size={18} /></Link>
+        <h2>Weekly activity</h2>
+        <Link className="section-link" href="/activity/">Full activity <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </div>
       <div className="activity-card">
         <div className="activity-top">
@@ -138,7 +108,7 @@ function ActivityPreview({ member, date }: { member: Member; date: string }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div className="activity-card-footer"><span><Clock3 size={14} /> Weekly goal</span><Link href="/activity/">View activity <ArrowUpRight size={14} /></Link></div>
+        <div className="activity-card-footer"><span><Clock3 size={14} aria-hidden="true" /> Weekly goal</span><strong>{member.goal} min</strong></div>
       </div>
     </section>
   );

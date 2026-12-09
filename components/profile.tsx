@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Dumbbell, LogIn, LogOut, Phone, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Dumbbell, LogIn, LogOut, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, StatusPill } from "@/components/membership-ui";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export function ProfilePage({ member }: { member: Member }) {
 
   return (
     <>
-      <div className="page-intro"><div className="section-kicker"><UserRound size={15} /> ACCOUNT</div><h1>Profile<span>.</span></h1><p>Manage the member profiles linked to your phone.</p></div>
+      <div className="page-intro"><h1>Profile</h1><p>Manage the member profiles linked to your phone.</p></div>
       <div className="profile-grid">
         <section className="profile-card" aria-label="Current profile">
           <div className="profile-header"><Avatar member={member} /><div><h2>{member.name}</h2><p>{member.role}</p></div></div>
@@ -34,7 +34,7 @@ export function ProfilePage({ member }: { member: Member }) {
           </button>)}</div>
         </section>
         <section className="profile-card profile-memberships" aria-labelledby="profile-memberships-heading">
-          <h2 id="profile-memberships-heading"><Dumbbell size={20} /> Gym memberships</h2>
+          <div className="profile-section-head"><h2 id="profile-memberships-heading"><Dumbbell size={20} aria-hidden="true" /> Gym memberships</h2><Link className="section-link" href="/memberships/">All passes <ArrowUpRight size={16} aria-hidden="true" /></Link></div>
           {memberships[member.id].map((pass) => <div className="profile-pass" key={pass.id}><div><strong>{pass.gym}</strong><small>{pass.plan} · {pass.expiry}</small></div><StatusPill status={pass.status} /></div>)}
         </section>
       </div>

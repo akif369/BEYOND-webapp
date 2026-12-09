@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, KeyRound, Phone, ShieldCheck, Zap } from "lucide-react";
+import { ArrowLeft, KeyRound, Phone, ShieldCheck } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -36,18 +36,13 @@ export function LoginPage() {
   return (
     <MotionConfig reducedMotion="user">
       <main className="login-layout">
-        <section className="login-visual" aria-label="BeyondMatrix Fitness Club">
-          <img src="/assets/login.webp" alt="" fetchPriority="high" />
-          <span className="login-scrim" />
-          <Brand href="/login/" />
-          <div className="login-visual-copy"><div className="featured-tag"><Zap size={15} fill="currentColor" /> BEYONDMATRIX FITNESS</div><p>Make today<br /><em>count.</em></p></div>
-        </section>
         <section className="login-side">
+          <Brand href="/login/" />
           <motion.div className="login-panel" key={pendingPhone ? "code" : "phone"} initial={{ opacity: 0.7, y: 7 }} animate={{ opacity: 1, y: 0 }}>
             {pendingPhone ? <>
               <button type="button" className="back-button" onClick={() => { setPendingPhone(""); codeForm.reset(); }}><ArrowLeft size={16} /> Change number</button>
               <span className="login-form-icon"><KeyRound size={22} /></span>
-              <h1>Enter your code<span>.</span></h1>
+              <h1>Enter your code</h1>
               <p>Confirm the demo sign-in for +91 {pendingPhone.slice(0, 5)} {pendingPhone.slice(5)}.</p>
               <form onSubmit={codeForm.handleSubmit(({ code }) => {
                 if (code !== demoCode) {
@@ -64,7 +59,7 @@ export function LoginPage() {
               </form>
             </> : <>
               <span className="login-form-icon"><Phone size={22} /></span>
-              <h1>Welcome back<span>.</span></h1>
+              <h1>Sign in</h1>
               <p>Sign in with your mobile number to access your gym memberships.</p>
               <form onSubmit={phoneForm.handleSubmit(({ phone }) => {
                 const normalized = normalizePhone(phone);
@@ -84,6 +79,10 @@ export function LoginPage() {
             </>}
           </motion.div>
         </section>
+        <aside className="login-visual" aria-hidden="true">
+          <img src="/assets/login.webp" alt="" />
+          <span className="login-scrim" />
+        </aside>
       </main>
     </MotionConfig>
   );
