@@ -7,7 +7,8 @@ import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Flame, S
 import { Bar, BarChart, ResponsiveContainer, XAxis, Cell, Tooltip } from "recharts";
 import { BodyWorkoutCard, WorkoutDrawer } from "@/components/workouts";
 import { MembershipDetails, MembershipPass } from "@/components/membership-pass";
-import { memberships, workouts, type Member, type Membership, type Workout } from "@/lib/data";
+import { workouts, type Member, type Workout } from "@/lib/data";
+import { getMemberGymContext, type Gym } from "@/lib/memberships";
 import { useFitness, useMemberData } from "@/lib/store";
 import { activitySummary, displayDay, displayToday, useActivityDate } from "@/lib/activity";
 
@@ -40,43 +41,54 @@ export function Dashboard({ member }: { member: Member }) {
 }
 
 export function MembershipCarousel({ member }: { member: Member }) {
-  const passes = memberships[member.id] ?? [];
   const activeMembership = useFitness((state) => state.activeMembership);
-  const switchMember = useFitness((state) => state.switchMember);
-  const [detail, setDetail] = useState<Membership | null>(null);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const index = Math.max(0, passes.findIndex(({ id }) => id === activeMembership));
-  const pass = passes[index];
-  const showPass = (position: number) => switchMember(member.id, passes[position].id);
-  const move = (step: number) => showPass((index + step + passes.length) % passes.length);
+  const { currentPass, currentGym } = getMemberGymContext(member, activeMembership);
 
   return (
-    <section className="membership-section" aria-label="Your membership carousel" aria-roledescription="carousel">
+    <section className="membership-section" aria-label={currentGym ? `Your passes at ${currentGym.name}` : "Your passes"} aria-roledescription="carousel">
       <div className="section-heading membership-heading">
         <h2>Your passes</h2>
         <Link className="section-link" href="/memberships/">All passes <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </div>
-      {pass ? <div className="membership-stage" onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={(event) => {
+      {currentGym ? (
+        <GymPasses key={currentPass?.id ?? currentGym.key} entries={currentGym.entries} initialPassId={currentPass?.id} />
+      ) : <div className="empty-state">No gym memberships are linked to this account.</div>}
+    </section>
+  );
+}
+
+function GymPasses({ entries, initialPassId }: { entries: Gym["entries"]; initialPassId?: string }) {
+  const [selectedPassId, setSelectedPassId] = useState(initialPassId);
+  const [detail, setDetail] = useState<Gym["entries"][number] | null>(null);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const index = Math.max(0, entries.findIndex(({ pass }) => pass.id === selectedPassId));
+  const entry = entries[index];
+  const { person, pass } = entry;
+  const move = (step: number) => setSelectedPassId(entries[(index + step + entries.length) % entries.length].pass.id);
+
+  return (
+    <>
+      <div className="membership-stage" onTouchStart={(event) => setTouchStart(event.touches[0].clientX)} onTouchEnd={(event) => {
         if (touchStart === null) return;
         const distance = touchStart - event.changedTouches[0].clientX;
         if (Math.abs(distance) > 45) move(distance > 0 ? 1 : -1);
         setTouchStart(null);
       }} onTouchCancel={() => setTouchStart(null)}>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={pass.id} className="membership-slide" initial={{ opacity: 0, x: 11 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -11 }} transition={{ duration: 0.16 }} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${passes.length}`}>
-            <MembershipPass pass={pass} onView={() => setDetail(pass)} />
+          <motion.div key={pass.id} className="membership-slide" initial={{ opacity: 0, x: 11 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -11 }} transition={{ duration: 0.16 }} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${entries.length}`}>
+            <MembershipPass pass={pass} memberName={person.name} onView={() => setDetail(entry)} />
           </motion.div>
         </AnimatePresence>
-      </div> : <div className="empty-state">No gym memberships are linked to this profile.</div>}
-      {passes.length > 1 && <div className="pass-pagination">
-        <span aria-live="polite">Pass {index + 1} of {passes.length}</span>
+      </div>
+      {entries.length > 1 && <div className="pass-pagination">
+        <span aria-live="polite">Pass {index + 1} of {entries.length}</span>
         <div className="carousel-actions">
           <button className="icon-button" type="button" onClick={() => move(-1)} aria-label="Previous membership"><ChevronLeft size={18} aria-hidden="true" /></button>
           <button className="icon-button" type="button" onClick={() => move(1)} aria-label="Next membership"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
       </div>}
-      <MembershipDetails member={member} pass={detail} onClose={() => setDetail(null)} />
-    </section>
+      <MembershipDetails member={detail?.person ?? person} pass={detail?.pass ?? null} onClose={() => setDetail(null)} />
+    </>
   );
 }
 

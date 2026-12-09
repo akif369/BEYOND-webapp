@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { AppDrawer } from "@/components/ui/drawer";
 import type { Member, Membership } from "@/lib/data";
 
-export function MembershipPass({ pass, onView, heading = "h3" }: { pass: Membership; onView: () => void; heading?: "h2" | "h3" }) {
+export function MembershipPass({ pass, onView, heading = "h3", memberName }: { pass: Membership; onView: () => void; heading?: "h2" | "h3"; memberName?: string }) {
   const Heading = heading;
   return (
     <article className={`membership-card pass-${pass.theme}`}>
       <div className="membership-top">
-        <span className="pass-kind"><Building2 size={17} aria-hidden="true" /> Member pass</span>
+        <span className="pass-kind"><Building2 size={17} aria-hidden="true" /> {memberName ?? "Member pass"}</span>
         <StatusPill status={pass.status} />
       </div>
       <div className="membership-content">
@@ -21,7 +21,7 @@ export function MembershipPass({ pass, onView, heading = "h3" }: { pass: Members
       </div>
       <div className="membership-bottom">
         <div><span>{pass.status === "Expired" ? "Expired on" : "Valid until"}</span><strong>{pass.expiry}</strong></div>
-        <Button type="button" variant="ghost" className="pass-button" onClick={onView} aria-label={`View pass for ${pass.gym}`}>View pass <ArrowUpRight size={16} aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" className="pass-button" onClick={onView} aria-label={memberName ? `View pass for ${memberName} at ${pass.gym}` : `View pass for ${pass.gym}`}>View pass <ArrowUpRight size={16} aria-hidden="true" /></Button>
       </div>
     </article>
   );
