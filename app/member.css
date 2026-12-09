@@ -89,6 +89,10 @@
 .order-line { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: .87rem; }
 .order-line:last-child { border: none; }
 .quantity-control button { width: 44px; height: 44px; }
+.app-update-dialog { position: fixed; inset: 0; width: min(calc(100% - 32px), 420px); margin: auto; padding: clamp(18px, 5vw, 28px); border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink); }
+.app-update-dialog::backdrop { background: #20202091; }
+.app-update-dialog h2 { margin: 0 0 8px; font-size: 1.55rem; font-weight: 700; letter-spacing: -.04em; }
+.app-update-dialog p { margin: 0 0 20px; color: var(--muted); }
 .mobile-profile { display: none; }
 :where(button, input, select, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 @media (min-width: 768px) and (max-width: 1023px) {

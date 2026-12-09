@@ -8,7 +8,6 @@ import { members, type Member, type Membership } from "@/lib/data";
 export type Gym = {
   key: string;
   name: string;
-  location: string;
   entries: { person: Member; pass: Membership }[];
 };
 
@@ -29,7 +28,7 @@ export function useMemberGymContext(member: Member) {
       const key = gymKey(pass);
       let gym = gymsByKey.get(key);
       if (!gym) {
-        gym = { key, name: pass.gym, location: pass.location, entries: [] };
+        gym = { key, name: pass.gym, entries: [] };
         gymsByKey.set(key, gym);
       }
       gym.entries.push({ person, pass });

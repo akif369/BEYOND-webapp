@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/space-grotesk";
 import { Toaster } from "sonner";
+import { AppUpdates } from "@/components/app-updates";
 import "./globals.css";
 import "./member.css";
 
@@ -13,8 +14,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        {children}
-        <Toaster position="top-center" richColors closeButton />
+        <AppUpdates>
+          {children}
+          <Toaster position="top-center" richColors closeButton />
+        </AppUpdates>
       </body>
     </html>
   );

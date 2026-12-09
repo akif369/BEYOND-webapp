@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Dumbbell, LogIn, LogOut, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
+import { CheckForUpdatesButton } from "@/components/app-updates";
 import { Avatar, StatusPill } from "@/components/membership-ui";
 import { Button } from "@/components/ui/button";
 import { members, type Member } from "@/lib/data";
@@ -26,6 +27,7 @@ export function ProfilePage({ member }: { member: Member }) {
           <div className="profile-phone"><Phone size={16} /><span>+91 {member.phone.slice(0, 5)} {member.phone.slice(5)}</span></div>
           <div className="profile-actions">
             <Button variant="outline" asChild><Link href="/login/"><LogIn size={17} /> Sign in with a phone</Link></Button>
+            <CheckForUpdatesButton />
             <Button variant="ghost" onClick={() => { signOut(); router.replace("/get-started/"); toast.success("Signed out"); }}><LogOut size={17} /> Sign out</Button>
           </div>
         </section>

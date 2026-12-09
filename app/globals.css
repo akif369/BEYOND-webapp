@@ -151,24 +151,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .menu-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 9px; outline: none; border-radius: 8px; font-size: .86rem; cursor: pointer; }
 .menu-item[data-highlighted] { background: var(--accent-soft); }
 .menu-separator { height: 1px; background: var(--line); margin: 5px 3px; }
-.gym-menu { width: min(360px, calc(100vw - 20px)); min-width: 0; max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 18px; }
-.gym-option { min-height: 46px; border: 1px solid transparent; }
+.gym-menu { width: min(244px, calc(100vw - 20px)); min-width: 0; max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; overscroll-behavior: contain; }
+.gym-option { border: 1px solid transparent; font-weight: 650; }
+.gym-option > span { min-width: 0; overflow-wrap: anywhere; }
 .gym-option[data-state="checked"] { border-color: var(--accent-line); background: var(--accent-soft); }
 .gym-menu .menu-item[data-highlighted] { outline: 2px solid var(--focus-ring); outline-offset: -2px; background: var(--accent-soft); }
-.gym-option-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--surface-soft); color: var(--accent-strong); }
-.gym-option-copy { display: grid; gap: 2px; min-width: 0; }
-.gym-option-copy small { color: var(--muted); font-size: .72rem; }
 .gym-menu-check { flex: none; margin-left: auto; color: var(--accent-strong); }
-.gym-member-cards { display: grid; gap: 6px; padding: 0 2px 4px; }
-.gym-member-card { align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
-.gym-member-card[aria-current="true"] { border-color: var(--accent-line); background: var(--accent-soft); }
-.gym-member-card .avatar { width: 32px; height: 32px; }
-.gym-member-copy { min-width: 0; flex: 1; }
-.gym-member-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
-.gym-member-name > span { color: var(--accent-strong); font-size: .68rem; font-weight: 680; }
-.gym-member-copy p { margin: 1px 0 6px; color: var(--muted); font-size: .75rem; }
-.gym-member-validity { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; color: var(--muted); font-size: .72rem; }
-.gym-member-validity .status-pill { padding: 4px 7px; font-size: .68rem; }
 .skip-link { position: fixed; z-index: 80; top: 8px; left: 8px; transform: translateY(-150%); padding: 10px; background: var(--accent); }
 .skip-link:focus { transform: translateY(0); }
 @media (width < 768px) {
