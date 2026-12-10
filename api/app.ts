@@ -219,7 +219,7 @@ export async function buildApp(config: Config, sms: Sms) {
     }) };
   });
 
-  async function connectionData(request: FastifyRequest, resource: string, filters?: { before?: z.infer<typeof cursorSchema>; passId?: string }) {
+  async function connectionData(request: FastifyRequest, resource: string, filters?: { before?: z.infer<typeof cursorSchema>; passId?: string; after?: string }) {
     const { phone } = await session(request);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const [ref] = await sql<{ organization_id: string; member_id: string }[]>`
@@ -235,6 +235,12 @@ export async function buildApp(config: Config, sms: Sms) {
 
   app.get("/api/v1/connections/:id/passes", async request =>
     memberData(pass).parse(await connectionData(request, "passes")));
+  app.get("/api/v1/connections/:id/pass-history", async request => {
+    const filters = z.object({ after: z.uuid().optional() }).parse(request.query);
+    const result = memberData(pass).parse(await connectionData(request, "pass-history", filters));
+    const items = result.items.slice(0, 30);
+    return { asOf: result.asOf, items, next: result.items.length > 30 ? items[29].id : null };
+  });
   app.get("/api/v1/connections/:id/passes/:passId", async request => {
     const { passId } = z.object({ passId: z.uuid() }).parse(request.params);
     const result = memberData(pass).parse(await connectionData(request, "passes", { passId }));

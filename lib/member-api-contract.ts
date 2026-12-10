@@ -16,6 +16,7 @@ const connectionFields = z.object({
   gym: z.string(), displayName: z.string(), branch: z.string().nullable(),
   relationship: z.enum(["PRIMARY", "FAMILY", "FRIEND", "OTHER"]).optional(),
   memberNumber: z.string().optional(),
+  passOnly: z.boolean().optional(),
   effectivePass: pass.nullable().optional(), asOf: timestamp.optional(),
 });
 export const connection = connectionFields.extend({ id: z.uuid(), gymId: z.string() });
@@ -34,6 +35,7 @@ export const workout = z.object({
 });
 export const memberData = <T extends z.ZodType>(item: T) => z.object({ asOf: timestamp, items: z.array(item) });
 export const sessionData = z.object({ connections: z.array(connection) });
+export const passHistory = memberData(pass).extend({ next: z.uuid().nullable() });
 export const attendancePage = memberData(visit).extend({ nextCursor: z.string().nullable() });
 export type Connection = z.infer<typeof connection>;
 export type Pass = z.infer<typeof pass>;

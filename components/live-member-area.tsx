@@ -8,7 +8,7 @@ import { ArrowUpRight, Fingerprint, MapPin } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { jsonPost, MemberApiError, memberRequest } from "@/lib/live-member-api";
-import { attendancePage, memberData, pass, sessionData, workout, type Connection, type Pass, type Visit } from "@/lib/member-api-contract";
+import { attendancePage, memberData, pass, passHistory, sessionData, workout, type Connection, type Pass, type Visit } from "@/lib/member-api-contract";
 
 const sections = [
   { href: "/", label: "Home" },
@@ -85,9 +85,12 @@ export function LiveMemberArea() {
   const isHome = pathname === "/";
   const membershipPage = pathname.startsWith("/memberships");
   const detailId = membershipPage ? query.get("id") : null;
+  const history = membershipPage && query.get("view") === "history";
+  const overview = membershipPage && !history && !detailId;
   const profile = pathname.startsWith("/profile");
   const visits = pathname.startsWith("/activity");
   const workouts = pathname.startsWith("/workouts");
+  const memberOptions = visits || workouts ? gymProfiles.filter(item => !item.passOnly) : gymProfiles;
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
 
@@ -108,6 +111,10 @@ export function LiveMemberArea() {
   function href(base: string, connectionId?: string) {
     return connectionId ? `${base}?connection=${connectionId}` : base;
   }
+  function navHref(base: string) {
+    const activity = base === "/activity/" || base === "/workouts/";
+    return href(base, activity && selected?.passOnly ? gymProfiles[0]?.id : selected?.id);
+  }
 
   async function logout() {
     setSigningOut(true);
@@ -126,14 +133,14 @@ export function LiveMemberArea() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <div className="header-wrap"><Brand />
         {value && <nav className="primary-nav desktop-nav" aria-label="Main navigation">
-          {sections.map(tab => <Link key={tab.href} href={href(tab.href, selected?.id)}
+          {sections.map(tab => <Link key={tab.href} href={navHref(tab.href)}
             aria-current={pathname === tab.href || (tab.href !== "/" && pathname.startsWith(tab.href)) ? "page" : undefined}>{tab.label}</Link>)}
         </nav>}
         {value && <Button variant="outline" disabled={signingOut} onClick={() => void logout()}>{signingOut ? "Signing out…" : "Sign out"}</Button>}
       </div>
     </header>
     {value && <nav className="primary-nav mobile-nav" aria-label="Main navigation">
-      {sections.map(tab => <Link key={tab.href} href={href(tab.href, selected?.id)}
+      {sections.map(tab => <Link key={tab.href} href={navHref(tab.href)}
         aria-current={pathname === tab.href || (tab.href !== "/" && pathname.startsWith(tab.href)) ? "page" : undefined}>{tab.label}</Link>)}
     </nav>}
     <main className="main-wrap" id="main-content" tabIndex={-1}>
@@ -141,7 +148,7 @@ export function LiveMemberArea() {
       {!value ? <ReadState status={status} retry={retry} /> : <>
         <header className="page-intro page-intro-row membership-intro">
           <div>
-            <h1>{detailId ? "Member pass" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${gymProfiles[0]?.displayName ?? selected.displayName}` : "Your membership"}<span>.</span></h1>
+            <h1>{detailId ? "Member pass" : history ? "Pass history" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${gymProfiles[0]?.displayName ?? selected.displayName}` : "Your membership"}<span>.</span></h1>
             {selected && <p>{selected.gym}{selected.branch ? ` · ${selected.branch}` : ""}</p>}
           </div>
           <div className="live-selectors">
@@ -159,9 +166,14 @@ export function LiveMemberArea() {
                 })}
               </select>
             </label>}
-            {!isHome && gymProfiles.length > 1 && <label className="live-connection">Member
-              <select value={selected?.id} onChange={event => router.push(href(membershipPage ? "/memberships/" : pathname, event.target.value))}>
-                {gymProfiles.map(item => <option key={item.id} value={item.id}>{memberOption(item, gymProfiles)}</option>)}
+            {!isHome && (memberOptions.length > 1 || (membershipPage && selected)) && <label className="live-connection">Member
+              <select value={overview ? "" : selected?.id} onChange={event => {
+                const id = event.target.value;
+                if (membershipPage) router.push(id ? historyHref(id) : href("/memberships/", gymProfiles[0].id));
+                else router.push(href(pathname, id));
+              }}>
+                {membershipPage && <option value="">All members</option>}
+                {memberOptions.map(item => <option key={item.id} value={item.id}>{memberOption(item, gymProfiles)}</option>)}
               </select>
             </label>}
           </div>
@@ -169,11 +181,12 @@ export function LiveMemberArea() {
         {!selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}
-        </div> : isHome ? <HomePasses profiles={gymProfiles} />
+        </div> : isHome || overview ? <HomePasses profiles={gymProfiles} />
           : profile ? <section className="empty-state"><strong>{selected.displayName}</strong><p>{selected.gym}</p></section>
+          : (visits || workouts) && selected.passOnly ? <p className="empty-state">This member shares membership passes only.</p>
           : visits ? <VisitList key={selected.id} connection={selected} />
           : workouts ? <WorkoutList key={selected.id} connection={selected} />
-          : <Passes key={`${selected.id}:${detailId ?? ""}`} connection={selected} detailId={detailId} />}
+          : <Passes key={`${selected.id}:${detailId ?? ""}`} connection={selected} detailId={detailId} after={query.get("after")} />}
       </>}
     </main>
   </>;
@@ -204,22 +217,29 @@ function HomePass({ connection, item, asOf }: { connection: Connection; item?: P
   </article>;
 }
 
-function Passes({ connection, detailId }: { connection: Connection; detailId: string | null }) {
-  if (detailId && !z.uuid().safeParse(detailId).success) return <p className="empty-state">This pass is unavailable.</p>;
-  return detailId ? <PassDetail connection={connection} id={detailId} /> : <PassList connection={connection} />;
+function historyHref(connectionId: string, after?: string) {
+  return `/memberships/?connection=${connectionId}&view=history${after ? `&after=${encodeURIComponent(after)}` : ""}`;
 }
-function PassList({ connection }: { connection: Connection }) {
-  const { value, status, retry } = useMemberRead(`/connections/${connection.id}/passes`, passesSchema);
+
+function Passes({ connection, detailId, after }: { connection: Connection; detailId: string | null; after: string | null }) {
+  if (detailId && !z.uuid().safeParse(detailId).success) return <p className="empty-state">This pass is unavailable.</p>;
+  return detailId ? <PassDetail connection={connection} id={detailId} /> : <PassList connection={connection} after={after} />;
+}
+function PassList({ connection, after }: { connection: Connection; after: string | null }) {
+  const path = `/connections/${connection.id}/pass-history${after ? `?after=${encodeURIComponent(after)}` : ""}`;
+  const { value, status, retry } = useMemberRead(path, passHistory);
   if (!value) return <ReadState status={status} retry={retry} />;
   if (!value.items.length) return <p className="empty-state">No membership is on file for this profile.</p>;
-  return <section className="membership-grid" aria-label="Gym passes">
+  return <><section className="membership-grid" aria-label={`Pass history for ${connection.displayName}`}>
     {value.items.map(item => <PassCard key={item.id} item={item} connection={connection} asOf={value.asOf} />)}
-  </section>;
+  </section>
+    {value.next && <Link className="section-link" href={historyHref(connection.id, value.next)}>Older terms</Link>}
+  </>;
 }
 function PassDetail({ connection, id }: { connection: Connection; id: string }) {
   const { value, status, retry } = useMemberRead(`/connections/${connection.id}/passes/${encodeURIComponent(id)}`, detailSchema);
   return <>
-    <Link className="section-link mb-4" href={`/memberships/?connection=${connection.id}`}>All passes</Link>
+    <Link className="section-link mb-4" href={historyHref(connection.id)}>Pass history for {connection.displayName}</Link>
     {value ? <div className="detail-grid"><PassCard item={value.item} asOf={value.asOf} connection={connection} detail /></div>
       : <ReadState status={status === 400 ? 404 : status} retry={retry} />}
   </>;
@@ -235,12 +255,12 @@ function PassCard({ item, connection, asOf, detail, home }: { item: Pass; connec
   return <article className={`membership-card pass-${statusClass}`}>
     <div className="membership-top">
       <span className="pass-kind"><Fingerprint size={21} aria-hidden="true" />
-        {home ? (connection.relationship ? relationshipLabels[connection.relationship] : "Member") : connection.displayName}
+        {connection.relationship ? relationshipLabels[connection.relationship] : "Member"}
       </span>
       <span className={`status-pill status-${statusClass}`}><i aria-hidden="true" />{status}</span>
     </div>
     <div className="membership-content">
-      <p className="pass-plan">{item.plan}</p><h2>{home ? connection.displayName : connection.gym}</h2>
+      <p className="pass-plan">{item.plan}</p><h2>{connection.displayName}</h2>
       {item.branch && <p className="pass-location"><MapPin size={15} aria-hidden="true" />{item.branch}</p>}
       {detail && <dl className="detail-list">
         <div><dt>Gym member number</dt><dd>{item.memberNumber}</dd></div>

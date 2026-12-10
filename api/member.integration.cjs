@@ -148,17 +148,37 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     const outsider = await signIn(outsidePilot);
     assert.deepEqual((await get("/me", outsider)).json().connections, []);
     assert.equal((await get(base + "/passes", outsider)).statusCode, 404);
-    const updateGrant = (granted, memberId = dependent) => gym.inject({
-      method: "PUT", url: `/members/${memberId}/beyond-access`,
+    const updateGrant = (granted, memberId = dependent, passOnly = false) => gym.inject({
+      method: "PUT", url: `/members/${memberId}/${passOnly ? "beyond-pass-access" : "beyond-access"}`,
       headers: { authorization: `Bearer ${ownerToken}` }, payload: { granted },
     });
     const grant = await updateGrant(true);
     assert.equal(grant.statusCode, 204, grant.body);
-    assert.equal((await updateGrant(true, friend)).statusCode, 204);
+    assert.equal((await updateGrant(true, friend, true)).statusCode, 204);
     const overview = (await get("/me?include=passes")).json().connections;
     assert.equal(overview.length, 3);
     assert.ok(overview.every(item => item.gymId === connection.gymId && item.effectivePass.effective));
     assert.deepEqual(overview.map(item => item.relationship).sort(), ["FAMILY", "FRIEND", "PRIMARY"]);
+    const shared = overview.find(item => item.relationship === "FRIEND");
+    const sharedBase = `/connections/${shared.id}`;
+    assert.equal(shared.passOnly, true);
+    assert.equal(shared.effectivePass.plan, "Friend monthly");
+    assert.equal((await get(sharedBase + "/attendance")).statusCode, 404);
+    assert.equal((await get(sharedBase + "/workouts")).statusCode, 404);
+    assert.equal((await get(sharedBase + "/passes/" + term.id)).statusCode, 404);
+    assert.equal((await get(sharedBase + "/passes/" + shared.effectivePass.id)).statusCode, 200);
+    const grantState = await gym.inject({ url: `/members/${friend}/beyond-access`, headers: { authorization: `Bearer ${ownerToken}` } });
+    assert.equal(grantState.json().scope, "PASSES");
+    await db`INSERT INTO member_memberships (member_id, organization_id, plan_name, status, start_at, expires_at, timezone)
+      SELECT ${friend}, ${org}, 'Past term', 'EXPIRED', now() - (x + 1) * interval '2 days',
+        now() - x * interval '2 days', 'Asia/Kolkata' FROM generate_series(1,31) x`;
+    const history = (await get(sharedBase + "/pass-history")).json();
+    assert.equal(history.items.length, 30);
+    const older = (await get(sharedBase + "/pass-history?after=" + history.next)).json();
+    assert.equal(older.items.length, 2);
+    assert.equal(older.next, null);
+    assert.equal(new Set([...history.items, ...older.items].map(item => item.id)).size, 32);
+    assert.ok(history.items.every(item => item.memberNumber === shared.memberNumber));
     const delegated = (await get("/me")).json().connections.find(item => item.displayName === "Asha Member");
     assert.ok(delegated);
     const delegatedPath = `/connections/${delegated.id}/passes`;
@@ -171,6 +191,9 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
       await beyond`UPDATE otp_challenges SET resend_after = now(), locked_until = now() WHERE phone = ${inPilot}`;
       await smokeBrowser({ origin, backend, connectionId: connection.id, passId: term.id, phone: inPilot });
     }
+    assert.equal((await updateGrant(false, friend)).statusCode, 204);
+    assert.equal((await get(sharedBase + "/pass-history")).statusCode, 404);
+    assert.equal((await get(sharedBase + "/passes/" + shared.effectivePass.id)).statusCode, 404);
     await db`UPDATE members SET phone = '+919876500015', primary_member_id = NULL, phone_relationship = NULL WHERE id = ${dependent}`;
     assert.equal((await get(delegatedPath)).statusCode, 404);
     assert.equal((await db`SELECT member_id FROM beyond_delegated_access WHERE member_id = ${dependent}`).length, 0);
@@ -252,9 +275,17 @@ async function smokeBrowser({ origin, backend, connectionId, passId, phone }) {
     assert.deepEqual(await page.$$eval(".membership-card .pass-kind", items => items.map(item => item.textContent)),
       ["Primary", "Family", "Friend"]);
     assert.equal(await page.$(".live-selectors select"), null);
+    await page.goto(origin + "/memberships/?connection=" + connectionId, { waitUntil: "networkidle0" });
+    await page.waitForFunction(() => document.querySelectorAll(".membership-card").length === 3);
+    assert.deepEqual(await page.$$eval(".membership-card h2", items => items.map(item => item.textContent)),
+      ["Ravi Member", "Asha Member", "Dev Member"]);
     await page.click('a[aria-label="View pass for Asha Member"]');
     await page.waitForFunction(() => document.querySelector(".live-connection select")?.selectedOptions[0]?.textContent === "Asha Member · Family");
     await page.waitForFunction(() => document.querySelector(".membership-card")?.textContent.includes("Family monthly"));
+    await page.click("a.section-link");
+    await page.waitForFunction(() => document.querySelector("h1")?.textContent.includes("Pass history"));
+    await page.waitForFunction(() => document.querySelector(".membership-card h2")?.textContent === "Asha Member");
+    assert.equal(await page.$$eval(".membership-card", items => items.length), 1);
     await page.click(".header-wrap button");
     await page.waitForSelector("#login-phone");
   } finally {
