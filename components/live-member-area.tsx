@@ -172,12 +172,13 @@ export function LiveMemberArea() {
                 if (membershipPage) router.push(id ? historyHref(id) : href("/memberships/", gymProfiles[0].id));
                 else router.push(href(pathname, id));
               }}>
-                {membershipPage && <option value="">All members</option>}
+                {membershipPage && <option value="">All available members</option>}
                 {memberOptions.map(item => <option key={item.id} value={item.id}>{memberOption(item, gymProfiles)}</option>)}
               </select>
             </label>}
           </div>
         </header>
+        {overview && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to approve their pass sharing.</p>}
         {!selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}

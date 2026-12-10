@@ -148,13 +148,23 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     const outsider = await signIn(outsidePilot);
     assert.deepEqual((await get("/me", outsider)).json().connections, []);
     assert.equal((await get(base + "/passes", outsider)).statusCode, 404);
-    const updateGrant = (granted, memberId = dependent, passOnly = false) => gym.inject({
+    const ownerHeaders = { authorization: `Bearer ${ownerToken}` };
+    const reviewPath = `/members/${member}/beyond-access?linked=1`;
+    const review = () => gym.inject({ url: reviewPath, headers: ownerHeaders });
+    const pending = await review();
+    assert.equal(pending.statusCode, 200, pending.body);
+    assert.equal(pending.headers["cache-control"], "private, no-store");
+    assert.deepEqual(pending.json().linkedMembers.map(({ id, scope }) => [id, scope]), [[dependent, null], [friend, null]]);
+    assert.ok((await gym.inject({ url: reviewPath })).statusCode >= 400);
+    const updateGrant = (granted, memberId = dependent, passOnly = false, expectedPrimaryMemberId) => gym.inject({
       method: "PUT", url: `/members/${memberId}/${passOnly ? "beyond-pass-access" : "beyond-access"}`,
-      headers: { authorization: `Bearer ${ownerToken}` }, payload: { granted },
+      headers: ownerHeaders, payload: { granted, expectedPrimaryMemberId },
     });
     const grant = await updateGrant(true);
     assert.equal(grant.statusCode, 204, grant.body);
-    assert.equal((await updateGrant(true, friend, true)).statusCode, 204);
+    assert.equal((await updateGrant(true, friend, true, otherMember)).statusCode, 409);
+    assert.equal((await updateGrant(true, friend, true, member)).statusCode, 204);
+    assert.deepEqual((await review()).json().linkedMembers.map(item => item.scope), ["FULL", "PASSES"]);
     const overview = (await get("/me?include=passes")).json().connections;
     assert.equal(overview.length, 3);
     assert.ok(overview.every(item => item.gymId === connection.gymId && item.effectivePass.effective));
