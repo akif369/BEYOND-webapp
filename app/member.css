@@ -132,3 +132,11 @@
   .gym-compact .gym-trigger-label { display: none; }
   .brand { gap: 6px; }
 }
+.live-connection { display: grid; gap: 6px; min-width: 0; font-weight: 650; }
+.live-connection select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; background: var(--paper); color: var(--ink); }
+.live-records { display: grid; gap: 12px; margin: 0 0 18px; padding: 0; list-style: none; }
+.live-records > li, .live-records > details { background: var(--paper); border: 1px solid var(--line); padding: 14px 16px; border-radius: 12px; }
+.live-records span { display: block; color: var(--muted); }
+.live-records summary { display: list-item; cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 650; }
+.live-records ol { padding-inline-start: 24px; }
+.live-records ol li { padding-block: 8px; }

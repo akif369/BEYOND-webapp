@@ -7,7 +7,7 @@ import "./member.css";
 
 export const metadata: Metadata = {
   title: "BeyondMatrix | Gymatrix Member App",
-  description: "Your Gymatrix gym passes, guided training, workout history and member shop.",
+  description: "View Gymatrix membership passes, gym visits, and assigned workouts.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

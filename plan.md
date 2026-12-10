@@ -1,5 +1,7 @@
 # Beyond Matrix and Gymatrix integration plan
 
+The first release implementation lives in this repository under `api/` and in the Gymatrix backend and owner webapp feature branches. It includes phone verification, live passes, visits, assigned workouts, and delegated access controls. See the [release guide](README.md#production-release) for staging and pilot setup. The starting point below records the state before implementation.
+
 The first production release lets a gym member verify their registered phone, open the correct membership pass, and see an owner-applied freeze or renewal on the next refresh. Launch with a display-only pass. Gymatrix continues to make admission decisions.
 
 ## Starting point

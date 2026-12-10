@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "target": "ES2022",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "rootDir": "..",
+    "outDir": "../api-dist",
+    "types": ["node"]
+  },
+  "include": ["*.ts", "../lib/member-api-contract.ts"]
+}

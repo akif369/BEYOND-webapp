@@ -1,15 +1,27 @@
 # BeyondMatrix Fitness
 
-BeyondMatrix is the Gymatrix member frontend. Linked profiles, gym passes, assigned workouts, and orders use local mock data.
+BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify member API is under `api/`. Gymatrix decides access and membership status.
 
 ## Run locally
 
 ```sh
 npm install
+npm run api:build
+npm run api:migrate
+npm run api:start
+```
+
+Copy `.env.api.example` to `.env.api` and fill it before running the migration or starting the API. Use a dedicated Beyond PostgreSQL database. The configured Gymatrix instance must have migration `0053_beyond_member_access` and enable the same service token and pilot organization IDs.
+
+Open a second terminal to run the webapp. The development server proxies `/api/v1` to port 5001. Visit the exact browser origin in `APP_ORIGIN`.
+
+```sh
 npm run dev
 ```
 
-Open http://localhost:3000. First-time visitors reach **Get started**. Choose **Explore demo** to open the linked family profiles, or use **Member sign in** with one of the numbers below. Returning members open the dashboard.
+### Demo build
+
+Set `NEXT_PUBLIC_MEMBER_MODE=demo` before building or starting the webapp to use the fixture-only experience. **Explore demo** opens linked family profiles. Demo sign-in uses the numbers below.
 
 | Demo phone (+91) | Code | Linked members |
 | --- | --- | --- |
@@ -21,6 +33,21 @@ Each profile keeps its own gym assignments, saved and custom workouts, resumable
 Mock passes expire relative to the first sign-in date. The final seven days show as expiring soon. Eligible passes can be renewed for 30 days through demo checkout. Frozen passes show a front-desk message. Phone verification, gym data, shop checkout, and renewal payments are simulated.
 
 Run `npm run typecheck` for TypeScript checks and `npm run build` to create a static export in `out/`.
+
+## Production release
+
+1. Apply Gymatrix migration `0053_beyond_member_access` on staging and ship the Gymatrix backend and owner webapp. Qualify the schema migration during a quiet period given the index builds on existing tables. Set `BEYOND_SERVICE_TOKEN` to a random secret of at least 32 characters and `BEYOND_ENABLED_ORGANIZATIONS` to a comma-separated pilot list. Route `/internal/beyond/v1/*` over a private HTTPS integration origin or restrict it at ingress to the member API. Set `GYMATRIX_API_ORIGIN` to that origin and `GYMATRIX_SERVICE_TOKEN` to the same secret. For a token rotation, Gymatrix accepts `BEYOND_PREVIOUS_SERVICE_TOKEN` alongside the current token until Beyond has switched.
+2. Build the API from this repository root with `docker build -f api/Dockerfile -t beyond-member-api .`. Run `node api-dist/api/migrate.js --apply` as a one-off migration job against the dedicated Beyond database. Run the image with its normal command to serve requests. Configure database TLS where appropriate, use injected secrets, and set the exact public web origin in `APP_ORIGIN`. Probes are `/health/live` and `/health/ready`. Size the upstream and database budgets across all replicas.
+3. Provision a Twilio Verify service for six-digit SMS codes. Confirm delivery to the intended Indian carriers, configure provider spend alerts, and tune `SMS_DAILY_LIMIT` for the pilot. Keep production builds in live mode by leaving `NEXT_PUBLIC_MEMBER_MODE` unset. [Twilio Verify](https://www.twilio.com/docs/verify/api/verification)
+4. Configure the HTTPS API origin in Pages as `BEYOND_API_ORIGIN`. Give Pages the secret `BEYOND_EDGE_PROXY_TOKEN` and the API the same value as `EDGE_PROXY_TOKEN`. The Pages Function forwards the browser cookie and origin, and supplies the Cloudflare client address for throttling. For a separate same-origin reverse proxy, configure its trusted addresses using `TRUSTED_PROXIES` and bypass shared caching for `/api/v1/*`.
+5. In Gymatrix, open a shared-phone member's **Activity** tab, confirm their permission, and grant access as an organization owner. The grant can be withdrawn there. A change to the shared-phone relationship invalidates the existing grant. Refer reported recycled or incorrect numbers to gym staff for correction in Gymatrix before restoring access.
+6. Test an actual SMS, deep link, shared profile, visit, assigned workout, freeze, renewal, and withdrawal against staging. Compare Gymatrix owner API latency before and during a forecast-peak load test. Verify logs redact member identifiers and credentials, and verify backup restoration. To stop a pilot, remove its organization from the Gymatrix enablement list and restart the backend with the updated configuration.
+
+Passes are for display. Self-logged activity, personal workout sync, member-paid renewals, and shop checkout remain later releases in [the integration plan](plan.md).
+
+## Integration tests
+
+Build Gymatrix backend and Beyond API first. Run `node --test api/member.integration.cjs` from this repository with `BEYOND_TEST_DATABASE_URL` pointing to a disposable PostgreSQL server with permission to create test databases. The test applies both migration sets to fresh databases, exercises real Gymatrix queries with a fake SMS adapter, and drops its test databases.
 
 ## Cloudflare Pages and app updates
 
