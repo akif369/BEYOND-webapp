@@ -4,6 +4,22 @@ BeyondMatrix is the Gymatrix member app. Members verify their registered Indian 
 
 ## Run with Docker Compose
 
+### Local development with sample data
+
+From this repository, run:
+
+```sh
+npm run docker:dev
+```
+
+The command creates `.env.development` with local secrets on first run and starts Next.js, Caddy, the Beyond API and database, and a local Gymatrix API and database. It applies both sets of migrations and seeds a sample membership, visit, and assigned workout. It uses the sibling Gymatrix backend checkout at `../../gymatrix/backend`.
+
+Open [http://localhost:3001/login/](http://localhost:3001/login/) and enter **98765 00011**. Get the six-digit code from `npm run docker:dev -- logs --tail 30 api`. Console codes are enabled only for this local development integration. Changes to `app/`, `components/`, `lib/`, and `public/` are mounted into the Next.js development server. Rerun the startup command after changing API code or dependencies.
+
+Stop with `npm run docker:dev -- down`. The development databases use their own volumes. To use a different port, change `WEB_PORT` in `.env.development` and reopen the new localhost URL.
+
+### Connect to an existing Gymatrix API
+
 Copy [the Compose environment example](.env.compose.example) to `.env` in this directory. Fill in the Beyond database password, throttle key, proxy token, Gymatrix API origin and service token, and Twilio Verify credentials. Generate each of the three local secrets independently, for example with `openssl rand -hex 32`. Gymatrix must have migration `0053_beyond_member_access` and your gym in its Beyond enablement list.
 
 ```sh

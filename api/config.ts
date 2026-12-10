@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+const optionalCredential = (schema: z.ZodString) => z.preprocess(value => value === "" ? undefined : value, schema.optional());
 const env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5001),
@@ -11,9 +12,10 @@ const env = z.object({
   THROTTLE_HMAC_KEY: z.string().min(32),
   TRUSTED_PROXIES: z.string().optional(),
   EDGE_PROXY_TOKEN: z.string().min(32).optional(),
-  TWILIO_ACCOUNT_SID: z.string().regex(/^AC[a-f0-9]{32}$/i).optional(),
-  TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
-  TWILIO_VERIFY_SERVICE_SID: z.string().regex(/^VA[a-f0-9]{32}$/i).optional(),
+  OTP_DELIVERY: z.enum(["twilio", "console"]).default("twilio"),
+  TWILIO_ACCOUNT_SID: optionalCredential(z.string().regex(/^AC[a-f0-9]{32}$/i)),
+  TWILIO_AUTH_TOKEN: optionalCredential(z.string().min(1)),
+  TWILIO_VERIFY_SERVICE_SID: optionalCredential(z.string().regex(/^VA[a-f0-9]{32}$/i)),
   SMS_DAILY_LIMIT: z.coerce.number().int().positive().default(250),
 });
 
@@ -31,7 +33,12 @@ export function readConfig(source: NodeJS.ProcessEnv = process.env) {
   if (!["http:", "https:"].includes(gym.protocol) || !["http:", "https:"].includes(app.protocol)) {
     throw new Error("App and Gymatrix origins require HTTP or HTTPS");
   }
-  if (config.NODE_ENV !== "test"
+  if (config.OTP_DELIVERY === "console" && (config.NODE_ENV !== "development"
+    || !["localhost", "127.0.0.1", "[::1]"].includes(app.hostname)
+    || gym.origin !== "http://gymatrix:5000")) {
+    throw new Error("Console OTP requires the local Docker development stack");
+  }
+  if (config.OTP_DELIVERY === "twilio" && config.NODE_ENV !== "test"
     && (!config.TWILIO_ACCOUNT_SID || !config.TWILIO_AUTH_TOKEN || !config.TWILIO_VERIFY_SERVICE_SID)) {
     throw new Error("Twilio Verify credentials are required");
   }

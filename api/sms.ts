@@ -1,9 +1,28 @@
 import { z } from "zod";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { Config } from "./config";
 
 export interface Sms {
   start(phone: string): Promise<string>;
   verify(reference: string, phone: string, code: string): Promise<boolean>;
+}
+
+export function consoleVerify(config: Config): Sms {
+  const digest = (nonce: string, phone: string, code: string) =>
+    createHmac("sha256", config.THROTTLE_HMAC_KEY).update(`${nonce}:${phone}:${code}`).digest();
+  return {
+    async start(phone) {
+      const code = randomInt(1_000_000).toString().padStart(6, "0");
+      const nonce = randomBytes(16).toString("hex");
+      console.info(`Development SMS for ••••${phone.slice(-4)}: ${code}`);
+      return `${nonce}.${digest(nonce, phone, code).toString("hex")}`;
+    },
+    async verify(reference, phone, code) {
+      if (!/^[0-9a-f]{32}\.[0-9a-f]{64}$/.test(reference)) return false;
+      const [nonce, expected] = reference.split(".");
+      return timingSafeEqual(digest(nonce, phone, code), Buffer.from(expected, "hex"));
+    },
+  };
 }
 
 export function twilioVerify(config: Config): Sms {

@@ -1,0 +1,118 @@
+name: beyond-member-dev
+
+x-gymatrix-image: &gymatrix-image beyond-gymatrix-dev:compose
+x-gymatrix-env: &gymatrix-env
+  NODE_ENV: test
+  DATABASE_URL: "postgresql://gymatrix:${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}@gymatrix-db:5432/gymatrix"
+  JWT_ACCESS_SECRET: ${GYMATRIX_DEV_JWT_ACCESS_SECRET:?Set GYMATRIX_DEV_JWT_ACCESS_SECRET}
+  JWT_REFRESH_SECRET: ${GYMATRIX_DEV_JWT_REFRESH_SECRET:?Set GYMATRIX_DEV_JWT_REFRESH_SECRET}
+x-beyond-image: &beyond-image beyond-member-api:dev
+
+services:
+  migrate:
+    image: *beyond-image
+
+  api:
+    image: *beyond-image
+    environment:
+      NODE_ENV: development
+      OTP_DELIVERY: console
+      GYMATRIX_API_ORIGIN: http://gymatrix:5000
+    depends_on:
+      gymatrix:
+        condition: service_healthy
+
+  web:
+    build: !reset null
+    image: caddy:2-alpine
+    volumes:
+      - ./docker/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+      target: development
+    volumes:
+      - ./app:/app/app:ro
+      - ./components:/app/components:ro
+      - ./lib:/app/lib:ro
+      - ./public:/app/public:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 20s
+      retries: 15
+
+  gymatrix-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gymatrix
+      POSTGRES_USER: gymatrix
+      POSTGRES_PASSWORD: ${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}
+    volumes:
+      - gymatrix_dev_data:/var/lib/postgresql/data
+    networks: [gymatrix-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gymatrix -d gymatrix"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  gymatrix-migrate:
+    image: *gymatrix-image
+    build:
+      context: ./docker
+      dockerfile: Gymatrix.Dockerfile
+      additional_contexts:
+        gymatrix: ../../gymatrix/backend
+    command: ["node", "dist/db/migrate.js"]
+    environment: *gymatrix-env
+    networks: [gymatrix-data]
+    depends_on:
+      gymatrix-db:
+        condition: service_healthy
+
+  gymatrix-seed:
+    image: postgres:16-alpine
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/fixtures/gymatrix.sql"]
+    environment:
+      PGHOST: gymatrix-db
+      PGUSER: gymatrix
+      PGPASSWORD: ${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}
+      PGDATABASE: gymatrix
+    volumes:
+      - ./docker/gymatrix.sql:/fixtures/gymatrix.sql:ro
+    networks: [gymatrix-data]
+    depends_on:
+      gymatrix-migrate:
+        condition: service_completed_successfully
+
+  gymatrix:
+    image: *gymatrix-image
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *gymatrix-env
+      BEYOND_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN}
+      BEYOND_ENABLED_ORGANIZATIONS: 10000000-0000-4000-8000-000000000001
+    networks: [default, gymatrix-data]
+    depends_on:
+      gymatrix-seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health/ready').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+networks:
+  gymatrix-data:
+    internal: true
+
+volumes:
+  gymatrix_dev_data:

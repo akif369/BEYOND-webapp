@@ -1,10 +1,11 @@
 import { buildApp } from "./app";
 import { readConfig } from "./config";
-import { twilioVerify } from "./sms";
+import { consoleVerify, twilioVerify } from "./sms";
 
 async function start() {
   const config = readConfig();
-  const app = await buildApp(config, twilioVerify(config));
+  const sms = config.OTP_DELIVERY === "console" ? consoleVerify(config) : twilioVerify(config);
+  const app = await buildApp(config, sms);
   function shutdown() {
     void app.close().catch(() => { process.exitCode = 1; });
   }

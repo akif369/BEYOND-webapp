@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "docker:dev": "node scripts/docker-dev.mjs",
     "api:build": "tsc -p api/tsconfig.json",
     "api:start": "node --env-file-if-exists=.env.api api-dist/api/server.js",
     "api:migrate": "node --env-file-if-exists=.env.api api-dist/api/migrate.js --apply",
