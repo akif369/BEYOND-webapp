@@ -113,8 +113,9 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     const get = (url, identity = cookies) => app.inject({ url: `/api/v1${url}`, cookies: identity });
     const me = await get("/me");
     assert.equal(me.statusCode, 200, me.body);
-    assert.equal(me.json().connections.length, 1);
-    const connection = me.json().connections[0];
+    assert.equal(me.json().connections.length, 3);
+    assert.ok(me.json().connections.every(item => item.passOnly === false));
+    const connection = me.json().connections.find(item => item.relationship === "PRIMARY");
     assert.equal(connection.displayName, "Ravi Member");
     assert.equal(connection.relationship, "PRIMARY");
     assert.equal(connection.effectivePass, undefined);
@@ -136,9 +137,8 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     assert.equal(renewed[0].id, term.id);
     assert.ok(Date.parse(renewed[0].coverageEnd) > Date.parse(renewed[0].expiresAt));
     assert.equal(renewed[1].status, "PENDING");
-    const primaryOverview = (await get("/me?include=passes")).json().connections;
-    assert.equal(primaryOverview.length, 1);
-    assert.deepEqual(primaryOverview[0].effectivePass, renewed[0]);
+    const primaryOverview = (await get("/me?include=passes")).json().connections.find(item => item.id === connection.id);
+    assert.deepEqual(primaryOverview.effectivePass, renewed[0]);
     const visits = (await get(base + "/attendance")).json();
     assert.equal(visits.items.length, 25);
     const lastVisit = (await get(base + "/attendance?cursor=" + visits.nextCursor)).json();
@@ -151,17 +151,19 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     const ownerHeaders = { authorization: `Bearer ${ownerToken}` };
     const reviewPath = `/members/${member}/beyond-access?linked=1`;
     const review = () => gym.inject({ url: reviewPath, headers: ownerHeaders });
-    const pending = await review();
-    assert.equal(pending.statusCode, 200, pending.body);
-    assert.equal(pending.headers["cache-control"], "private, no-store");
-    assert.deepEqual(pending.json().linkedMembers.map(({ id, scope }) => [id, scope]), [[dependent, null], [friend, null]]);
+    const defaultAccess = await review();
+    assert.equal(defaultAccess.statusCode, 200, defaultAccess.body);
+    assert.equal(defaultAccess.headers["cache-control"], "private, no-store");
+    assert.deepEqual(defaultAccess.json().linkedMembers.map(({ id, scope }) => [id, scope]), [[dependent, "FULL"], [friend, "FULL"]]);
+    const friendConnection = me.json().connections.find(item => item.relationship === "FRIEND");
+    const sharedBase = `/connections/${friendConnection.id}`;
+    assert.equal((await get(sharedBase + "/attendance")).statusCode, 200);
+    assert.equal((await get(sharedBase + "/workouts")).statusCode, 200);
     assert.ok((await gym.inject({ url: reviewPath })).statusCode >= 400);
     const updateGrant = (granted, memberId = dependent, passOnly = false, expectedPrimaryMemberId) => gym.inject({
       method: "PUT", url: `/members/${memberId}/${passOnly ? "beyond-pass-access" : "beyond-access"}`,
       headers: ownerHeaders, payload: { granted, expectedPrimaryMemberId },
     });
-    const grant = await updateGrant(true);
-    assert.equal(grant.statusCode, 204, grant.body);
     assert.equal((await updateGrant(true, friend, true, otherMember)).statusCode, 409);
     assert.equal((await updateGrant(true, friend, true, member)).statusCode, 204);
     assert.deepEqual((await review()).json().linkedMembers.map(item => item.scope), ["FULL", "PASSES"]);
@@ -170,7 +172,6 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     assert.ok(overview.every(item => item.gymId === connection.gymId && item.effectivePass.effective));
     assert.deepEqual(overview.map(item => item.relationship).sort(), ["FAMILY", "FRIEND", "PRIMARY"]);
     const shared = overview.find(item => item.relationship === "FRIEND");
-    const sharedBase = `/connections/${shared.id}`;
     assert.equal(shared.passOnly, true);
     assert.equal(shared.effectivePass.plan, "Friend monthly");
     assert.equal((await get(sharedBase + "/attendance")).statusCode, 404);
@@ -194,8 +195,10 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     const delegatedPath = `/connections/${delegated.id}/passes`;
     assert.equal((await get(delegatedPath)).statusCode, 200);
     assert.equal((await updateGrant(false)).statusCode, 204);
+    assert.equal((await updateGrant(false)).statusCode, 204);
     assert.equal((await get(delegatedPath)).statusCode, 404);
     assert.equal((await get("/me?include=passes")).json().connections.length, 2);
+    assert.deepEqual((await review()).json().linkedMembers.map(item => item.scope), [null, "PASSES"]);
     assert.equal((await updateGrant(true)).statusCode, 204);
     if (process.env.BEYOND_TEST_CHROME) {
       await beyond`UPDATE otp_challenges SET resend_after = now(), locked_until = now() WHERE phone = ${inPilot}`;
@@ -204,6 +207,10 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     assert.equal((await updateGrant(false, friend)).statusCode, 204);
     assert.equal((await get(sharedBase + "/pass-history")).statusCode, 404);
     assert.equal((await get(sharedBase + "/passes/" + shared.effectivePass.id)).statusCode, 404);
+    await db`UPDATE members SET phone_relationship = 'OTHER' WHERE id = ${friend}`;
+    assert.equal((await get(sharedBase + "/workouts")).statusCode, 404);
+    assert.equal((await updateGrant(true, friend)).statusCode, 204);
+    assert.equal((await get(sharedBase + "/workouts")).statusCode, 200);
     await db`UPDATE members SET phone = '+919876500015', primary_member_id = NULL, phone_relationship = NULL WHERE id = ${dependent}`;
     assert.equal((await get(delegatedPath)).statusCode, 404);
     assert.equal((await db`SELECT member_id FROM beyond_delegated_access WHERE member_id = ${dependent}`).length, 0);

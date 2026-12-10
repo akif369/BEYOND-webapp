@@ -42,7 +42,7 @@ Gymatrix owns gym records, membership terms, access grants, attendance, trainer 
 2. Verify the provider challenge against its phone, expiry, and attempt limit. Consume it exactly once, including during concurrent verification. Issue a fresh opaque session ID in a host-only, Secure, HttpOnly cookie with a suitable SameSite policy. Enforce origin and CSRF checks for mutations. [NIST authentication guidance](https://pages.nist.gov/800-63-4/sp800-63b.html)
 3. Beyond sends the verified account subject and phone to Gymatrix over private HTTPS using dedicated, rotatable service credentials with a restricted audience and scope. Gymatrix resolves records only in participating organizations.
 4. For an unambiguous primary member, open the pass after successful verification. For several authorized gym records, show a switcher. Preserve distinct tenant and member identities even when names or birthdays match.
-5. A dependent record with a shared phone requires an explicit gym-authorized grant before display. Existing FAMILY, FRIEND, and OTHER relationships describe contact arrangements. Disputed legacy claims go to the front desk for review. Record who granted or withdrew access and when.
+5. In enabled gyms, linked FAMILY, FRIEND, and OTHER profiles share passes, visits, and assigned workouts by default after verification of the shared phone. An organization owner can withdraw access or restore it with a pass-only restriction. Record those changes and keep restrictions on the member record across phone changes. Disputed legacy claims go to the front desk for review.
 6. Distinguish an unlinked account, a linked member with no membership, and a linked member with a frozen or expired pass. Give each a meaningful screen. Only show another person's identifying information after authorization.
 7. Revalidate the grant, tenant, member, and phone binding on protected reads. A phone change, deletion, withdrawn permission, or disabled gym must take effect on the next request. Handle changed or recycled numbers through audited staff-assisted relinking and fresh verification. A reassigned phone must not inherit the previous holder's personal data.
 
@@ -102,7 +102,7 @@ Keep Zustand for UI selections and in-progress interactions. Retire persisted de
 | 4. Pilot | Enable one gym, then a small cohort. Use additive migrations, independent releases, and a tested database restore. | Owner freeze, resume, and renewal appear on refresh. Grant withdrawal stops access on the next read. Performance gates pass. Disable the pilot flag and verify owner operations. |
 | 5. Expand | Release attendance and assigned workouts, then personal activity sync. Introduce payments after reconciliation is ready. | Each feature has an owner, scoped contract, tenant-isolation tests, support procedure, and independent rollout flag. |
 
-The first pilot should include one primary member, one explicitly authorized shared-phone profile, and a real membership that staff can freeze and renew. Record the owner-side result alongside what the member sees on refresh.
+The first pilot should include one primary member, one linked shared-phone profile, and a real membership that staff can freeze and renew. Verify that an individual withdrawal removes the profile from the next read and that restoring access returns it.
 
 ## Implementation references
 

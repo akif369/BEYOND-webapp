@@ -178,7 +178,7 @@ export function LiveMemberArea() {
             </label>}
           </div>
         </header>
-        {overview && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to approve their pass sharing.</p>}
+        {overview && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to check their linked profile and sharing settings.</p>}
         {!selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}
