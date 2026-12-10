@@ -7,17 +7,21 @@ export const phoneNumber = z.string().max(32).transform(value => {
 }).pipe(z.string().regex(/^\+91[6-9][0-9]{9}$/));
 
 const timestamp = z.iso.datetime({ offset: true });
-export const connection = z.object({
-  id: z.uuid(), gym: z.string(), displayName: z.string(), branch: z.string().nullable(),
-});
-export const gymConnections = z.array(connection.omit({ id: true }).extend({
-  organizationId: z.uuid(), memberId: z.uuid(),
-}));
 export const pass = z.object({
   id: z.uuid(), plan: z.string(), startAt: timestamp, expiresAt: timestamp, timezone: z.string(),
   status: z.enum(["PENDING", "ACTIVE", "FROZEN", "EXPIRED", "CANCELLED"]), branch: z.string().nullable(),
   memberNumber: z.string(), effective: z.boolean(), coverageEnd: timestamp.nullable(),
 });
+const connectionFields = z.object({
+  gym: z.string(), displayName: z.string(), branch: z.string().nullable(),
+  relationship: z.enum(["PRIMARY", "FAMILY", "FRIEND", "OTHER"]).optional(),
+  memberNumber: z.string().optional(),
+  effectivePass: pass.nullable().optional(), asOf: timestamp.optional(),
+});
+export const connection = connectionFields.extend({ id: z.uuid(), gymId: z.string() });
+export const gymConnections = z.array(connectionFields.extend({
+  organizationId: z.uuid(), memberId: z.uuid(),
+}));
 export const visit = z.object({
   id: z.uuid(), checkInAt: timestamp, checkOutAt: timestamp.nullable(), branch: z.string().nullable(),
 });

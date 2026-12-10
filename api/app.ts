@@ -199,7 +199,8 @@ export async function buildApp(config: Config, sms: Sms) {
   });
   app.get("/api/v1/me", async request => {
     const { phone } = await session(request);
-    const matches = gymConnections.parse(await gymatrix("connections", { phone }, request.id));
+    const { include } = z.object({ include: z.literal("passes").optional() }).parse(request.query);
+    const matches = gymConnections.parse(await gymatrix("connections", { phone, includePasses: include === "passes" }, request.id));
     if (!matches.length) return { connections: [] };
     const references = await sql.begin(async tx => {
       const values = matches.map(match => ({ organization_id: match.organizationId, member_id: match.memberId }));
@@ -213,7 +214,8 @@ export async function buildApp(config: Config, sms: Sms) {
     });
     return { connections: matches.flatMap(({ organizationId, memberId, ...display }) => {
       const ref = references.find(row => row.organization_id === organizationId && row.member_id === memberId);
-      return ref ? [{ id: ref.id, ...display }] : [];
+      const gymId = createHmac("sha256", config.THROTTLE_HMAC_KEY).update("gym:" + organizationId).digest("base64url");
+      return ref ? [{ id: ref.id, gymId, ...display }] : [];
     }) };
   });
 

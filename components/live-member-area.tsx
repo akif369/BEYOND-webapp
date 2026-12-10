@@ -17,6 +17,32 @@ const sections = [
   { href: "/workouts/", label: "Workouts" },
   { href: "/profile/", label: "Profile" },
 ];
+const relationshipLabels = { PRIMARY: "Primary", FAMILY: "Family", FRIEND: "Friend", OTHER: "Other" };
+const relationshipOrder = { PRIMARY: 0, FAMILY: 1, FRIEND: 2, OTHER: 3 };
+
+function groupByGym(connections: Connection[]) {
+  const gyms = new Map<string, Connection[]>();
+  for (const connection of connections) {
+    const profiles = gyms.get(connection.gymId);
+    if (profiles) profiles.push(connection);
+    else gyms.set(connection.gymId, [connection]);
+  }
+  for (const profiles of gyms.values()) {
+    profiles.sort((left, right) => {
+      const leftOrder = left.relationship ? relationshipOrder[left.relationship] : 4;
+      const rightOrder = right.relationship ? relationshipOrder[right.relationship] : 4;
+      return leftOrder - rightOrder || left.displayName.localeCompare(right.displayName) || left.id.localeCompare(right.id);
+    });
+  }
+  return gyms;
+}
+
+function memberOption(profile: Connection, profiles: Connection[]) {
+  const relationship = profile.relationship && relationshipLabels[profile.relationship];
+  const duplicate = profiles.some(other => other.id !== profile.id
+    && other.displayName === profile.displayName && other.relationship === profile.relationship);
+  return [profile.displayName, relationship, duplicate && profile.memberNumber].filter(Boolean).join(" · ");
+}
 
 function useMemberRead<T>(path: string, schema: z.ZodType<T>) {
   const [result, setResult] = useState<{ path: string; value: T } | null>(null);
@@ -50,9 +76,13 @@ export function LiveMemberArea() {
   const pathname = usePathname();
   const query = useSearchParams();
   const router = useRouter();
-  const { value, status, retry } = useMemberRead("/me", sessionData);
+  const { value, status, retry } = useMemberRead("/me?include=passes", sessionData);
+  const gyms = groupByGym(value?.connections ?? []);
+  const gymOptions = Array.from(gyms.values(), profiles => profiles[0]);
   const requested = query.get("connection");
-  const selected = requested ? value?.connections.find(item => item.id === requested) : value?.connections[0];
+  const selected = requested ? value?.connections.find(item => item.id === requested) : gymOptions[0];
+  const gymProfiles = selected ? gyms.get(selected.gymId) ?? [] : [];
+  const isHome = pathname === "/";
   const membershipPage = pathname.startsWith("/memberships");
   const detailId = membershipPage ? query.get("id") : null;
   const profile = pathname.startsWith("/profile");
@@ -111,20 +141,36 @@ export function LiveMemberArea() {
       {!value ? <ReadState status={status} retry={retry} /> : <>
         <header className="page-intro page-intro-row membership-intro">
           <div>
-            <h1>{detailId ? "Member pass" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${selected.displayName}` : "Your membership"}<span>.</span></h1>
+            <h1>{detailId ? "Member pass" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${gymProfiles[0]?.displayName ?? selected.displayName}` : "Your membership"}<span>.</span></h1>
             {selected && <p>{selected.gym}{selected.branch ? ` · ${selected.branch}` : ""}</p>}
           </div>
-          {value.connections.length > 1 && <label className="live-connection">Gym profile
-            <select value={selected?.id ?? ""} onChange={event => router.push(href(membershipPage ? "/memberships/" : pathname, event.target.value))}>
-              {!selected && <option value="" disabled>Choose a profile</option>}
-              {value.connections.map(item => <option key={item.id} value={item.id}>{item.displayName} · {item.gym}{item.branch ? ` · ${item.branch}` : ""}</option>)}
-            </select>
-          </label>}
+          <div className="live-selectors">
+            {gymOptions.length > 1 && <label className="live-connection">Gym
+              <select value={selected?.gymId ?? ""} onChange={event => {
+                const next = gyms.get(event.target.value)?.[0];
+                if (next) router.push(href(membershipPage ? "/memberships/" : pathname, next.id));
+              }}>
+                {!selected && <option value="" disabled>Choose a gym</option>}
+                {gymOptions.map(item => {
+                  const duplicates = gymOptions.filter(gym => gym.gym === item.gym);
+                  const branch = duplicates.length > 1 ? item.branch : null;
+                  const number = duplicates.filter(gym => gym.branch === item.branch).length > 1 ? item.memberNumber : null;
+                  return <option key={item.gymId} value={item.gymId}>{[item.gym, branch, number].filter(Boolean).join(" · ")}</option>;
+                })}
+              </select>
+            </label>}
+            {!isHome && gymProfiles.length > 1 && <label className="live-connection">Member
+              <select value={selected?.id} onChange={event => router.push(href(membershipPage ? "/memberships/" : pathname, event.target.value))}>
+                {gymProfiles.map(item => <option key={item.id} value={item.id}>{memberOption(item, gymProfiles)}</option>)}
+              </select>
+            </label>}
+          </div>
         </header>
         {!selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}
-        </div> : profile ? <section className="empty-state"><strong>{selected.displayName}</strong><p>{selected.gym}</p></section>
+        </div> : isHome ? <HomePasses profiles={gymProfiles} />
+          : profile ? <section className="empty-state"><strong>{selected.displayName}</strong><p>{selected.gym}</p></section>
           : visits ? <VisitList key={selected.id} connection={selected} />
           : workouts ? <WorkoutList key={selected.id} connection={selected} />
           : <Passes key={`${selected.id}:${detailId ?? ""}`} connection={selected} detailId={detailId} />}
@@ -135,6 +181,29 @@ export function LiveMemberArea() {
 
 const passesSchema = memberData(pass);
 const detailSchema = z.object({ asOf: z.iso.datetime({ offset: true }), item: pass });
+function HomePasses({ profiles }: { profiles: Connection[] }) {
+  return <section className="membership-grid" aria-label="Member passes at this gym">
+    {profiles.map(connection => connection.asOf
+      ? <HomePass key={connection.id} connection={connection} item={connection.effectivePass} asOf={connection.asOf} />
+      : <HomePassRead key={connection.id} connection={connection} />)}
+  </section>;
+}
+
+function HomePassRead({ connection }: { connection: Connection }) {
+  const { value, status, retry } = useMemberRead(`/connections/${connection.id}/passes`, passesSchema);
+  if (!value) return <ReadState status={status} retry={retry} />;
+  return <HomePass connection={connection} item={value.items.find(item => item.effective)} asOf={value.asOf} />;
+}
+
+function HomePass({ connection, item, asOf }: { connection: Connection; item?: Pass | null; asOf: string }) {
+  if (item) return <PassCard connection={connection} item={item} asOf={asOf} home />;
+  return <article className="empty-state live-empty-pass">
+    {connection.relationship && <p>{relationshipLabels[connection.relationship]}</p>}
+    <h2>{connection.displayName}</h2>
+    <p>No membership on file.</p>
+  </article>;
+}
+
 function Passes({ connection, detailId }: { connection: Connection; detailId: string | null }) {
   if (detailId && !z.uuid().safeParse(detailId).success) return <p className="empty-state">This pass is unavailable.</p>;
   return detailId ? <PassDetail connection={connection} id={detailId} /> : <PassList connection={connection} />;
@@ -157,7 +226,7 @@ function PassDetail({ connection, id }: { connection: Connection; id: string }) 
 }
 
 const labels = { PENDING: "Pending", ACTIVE: "Active", FROZEN: "Frozen", EXPIRED: "Expired", CANCELLED: "Cancelled" };
-function PassCard({ item, connection, asOf, detail }: { item: Pass; connection: Connection; asOf: string; detail?: boolean }) {
+function PassCard({ item, connection, asOf, detail, home }: { item: Pass; connection: Connection; asOf: string; detail?: boolean; home?: boolean }) {
   const expiry = Date.parse(item.expiresAt);
   const expiring = item.status === "ACTIVE" && expiry - Date.parse(asOf) <= 7 * 86_400_000;
   const status = expiring ? "Expiring soon" : labels[item.status];
@@ -165,11 +234,13 @@ function PassCard({ item, connection, asOf, detail }: { item: Pass; connection: 
   const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: item.timezone });
   return <article className={`membership-card pass-${statusClass}`}>
     <div className="membership-top">
-      <span className="pass-kind"><Fingerprint size={21} aria-hidden="true" />{connection.displayName}</span>
+      <span className="pass-kind"><Fingerprint size={21} aria-hidden="true" />
+        {home ? (connection.relationship ? relationshipLabels[connection.relationship] : "Member") : connection.displayName}
+      </span>
       <span className={`status-pill status-${statusClass}`}><i aria-hidden="true" />{status}</span>
     </div>
     <div className="membership-content">
-      <p className="pass-plan">{item.plan}</p><h2>{connection.gym}</h2>
+      <p className="pass-plan">{item.plan}</p><h2>{home ? connection.displayName : connection.gym}</h2>
       {item.branch && <p className="pass-location"><MapPin size={15} aria-hidden="true" />{item.branch}</p>}
       {detail && <dl className="detail-list">
         <div><dt>Gym member number</dt><dd>{item.memberNumber}</dd></div>
@@ -181,7 +252,7 @@ function PassCard({ item, connection, asOf, detail }: { item: Pass; connection: 
     <div className="membership-bottom">
       <div><span>{item.status === "PENDING" ? "Scheduled end" : "Term end date"}</span><strong>{date.format(expiry - 1)}</strong></div>
       {!detail && <Button asChild variant="ghost" className="pass-button">
-        <Link href={`/memberships/?connection=${connection.id}&id=${item.id}`}>View pass <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <Link href={`/memberships/?connection=${connection.id}&id=${item.id}`} aria-label={home ? `View pass for ${connection.displayName}` : undefined}>View pass <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </Button>}
     </div>
   </article>;
