@@ -12,12 +12,21 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const token = () => randomBytes(32).toString("base64url");
 const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const cursorSchema = z.object({ time: z.iso.datetime({ offset: true }), id: z.uuid() });
+const loopbackAliases = ["localhost", "127.0.0.1"];
 class ApiError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
 }
 
 export async function buildApp(config: Config, sms: Sms) {
   const secure = config.NODE_ENV === "production";
+  const postOrigins = new Set([config.APP_ORIGIN]);
+  const localOrigin = new URL(config.APP_ORIGIN);
+  if (config.NODE_ENV === "development" && loopbackAliases.includes(localOrigin.hostname)) {
+    for (const hostname of loopbackAliases) {
+      localOrigin.hostname = hostname;
+      postOrigins.add(localOrigin.origin);
+    }
+  }
   const sessionCookie = secure ? "__Host-beyond_session" : "beyond_session";
   const challengeCookie = secure ? "__Host-beyond_challenge" : "beyond_challenge";
   const cookieOptions = { path: "/", httpOnly: true, secure, sameSite: "lax" as const };
@@ -44,7 +53,7 @@ export async function buildApp(config: Config, sms: Sms) {
         throw new ApiError(403, "INVALID_PROXY");
       }
     }
-    if (request.method === "POST" && request.headers.origin !== config.APP_ORIGIN) {
+    if (request.method === "POST" && !postOrigins.has(request.headers.origin ?? "")) {
       throw new ApiError(403, "INVALID_ORIGIN");
     }
   });
