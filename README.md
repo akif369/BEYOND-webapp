@@ -2,7 +2,21 @@
 
 BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify member API is under `api/`. Gymatrix decides access and membership status.
 
-## Run locally
+## Run with Docker Compose
+
+Copy [the Compose environment example](.env.compose.example) to `.env` in this directory. Fill in the Beyond database password, throttle key, proxy token, Gymatrix API origin and service token, and Twilio Verify credentials. Generate each of the three local secrets independently, for example with `openssl rand -hex 32`. Gymatrix must have migration `0053_beyond_member_access` and your gym in its Beyond enablement list.
+
+```sh
+docker compose up --build -d --wait
+```
+
+Open [http://localhost:3001](http://localhost:3001). Compose starts PostgreSQL, applies the Beyond migrations, then starts Fastify and the webapp. The webapp serves the static export and proxies `/api/v1/*` on the same origin. The web port binds to loopback. PostgreSQL and Fastify use Docker networking.
+
+- For a Gymatrix API running on the Docker host, set `GYMATRIX_API_ORIGIN=http://host.docker.internal:<port>`. For hosted Gymatrix, use its private HTTPS integration origin and the matching service token.
+- Change `WEB_PORT` if 3001 is in use. For any browser hostname other than `localhost`, set `APP_ORIGIN` to the exact origin you open.
+- Use `docker compose logs migrate api web` to diagnose startup, and `docker compose down` to stop the stack. The `member_data` volume survives a normal stop. Changing the password in `.env` for an initialized volume also requires updating the PostgreSQL role password.
+
+## Run locally without Docker
 
 ```sh
 npm install

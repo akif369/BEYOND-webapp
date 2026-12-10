@@ -1,0 +1,89 @@
+name: beyond-member-app
+
+x-api-image: &api-image beyond-member-api:compose
+x-database-url: &database-url "postgresql://beyond:${BEYOND_DB_PASSWORD:?Set BEYOND_DB_PASSWORD in .env}@db:5432/beyond"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: beyond
+      POSTGRES_USER: beyond
+      POSTGRES_PASSWORD: ${BEYOND_DB_PASSWORD:?Set BEYOND_DB_PASSWORD in .env}
+    volumes:
+      - member_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U beyond -d beyond"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: *api-image
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    command: ["node", "api-dist/api/migrate.js", "--apply"]
+    environment:
+      DATABASE_URL: *database-url
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: *api-image
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${BEYOND_NODE_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: "5001"
+      DATABASE_URL: *database-url
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:${WEB_PORT:-3001}}
+      GYMATRIX_API_ORIGIN: ${GYMATRIX_API_ORIGIN:?Set GYMATRIX_API_ORIGIN in .env}
+      GYMATRIX_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN in .env}
+      THROTTLE_HMAC_KEY: ${THROTTLE_HMAC_KEY:?Set THROTTLE_HMAC_KEY in .env}
+      EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:?Set TWILIO_ACCOUNT_SID in .env}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:?Set TWILIO_AUTH_TOKEN in .env}
+      TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:?Set TWILIO_VERIFY_SERVICE_SID in .env}
+      SMS_DAILY_LIMIT: ${SMS_DAILY_LIMIT:-250}
+    networks: [default, database]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health/ready').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    restart: unless-stopped
+    environment:
+      EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  member_data:
