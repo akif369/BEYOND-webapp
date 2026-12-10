@@ -17,10 +17,10 @@ services:
     environment:
       NODE_ENV: development
       OTP_DELIVERY: console
-      GYMATRIX_API_ORIGIN: http://gymatrix:5000
     depends_on:
       gymatrix:
         condition: service_healthy
+        required: false
 
   web:
     build: !reset null
@@ -48,6 +48,7 @@ services:
       retries: 15
 
   gymatrix-db:
+    profiles: [seeded-gymatrix]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -64,6 +65,7 @@ services:
       retries: 12
 
   gymatrix-migrate:
+    profiles: [seeded-gymatrix]
     image: *gymatrix-image
     build:
       context: ./docker
@@ -78,6 +80,7 @@ services:
         condition: service_healthy
 
   gymatrix-seed:
+    profiles: [seeded-gymatrix]
     image: postgres:16-alpine
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/fixtures/gymatrix.sql"]
     environment:
@@ -93,6 +96,7 @@ services:
         condition: service_completed_successfully
 
   gymatrix:
+    profiles: [seeded-gymatrix]
     image: *gymatrix-image
     pull_policy: never
     restart: unless-stopped

@@ -18,6 +18,13 @@ Open [http://localhost:3001/login/](http://localhost:3001/login/) and enter **98
 
 Stop with `npm run docker:dev -- down`. The development databases use their own volumes. To use a different port, change `WEB_PORT` in `.env.development` and reopen the new localhost URL.
 
+### Use Gymatrix running on localhost:5000
+
+1. Stop the current development stack with `npm run docker:dev -- stop` before changing `.env.development`.
+2. In `.env.development`, set `GYMATRIX_API_ORIGIN=http://host.docker.internal:5000`. Docker uses this hostname to reach Gymatrix on the host.
+3. In the local Gymatrix backend's `.env`, set `BEYOND_SERVICE_TOKEN` to the same value as Beyond's `GYMATRIX_SERVICE_TOKEN` and set `BEYOND_ENABLED_ORGANIZATIONS` to the comma-separated IDs of the gyms to enable. Apply Gymatrix migration `0053_beyond_member_access` and restart the local Gymatrix server.
+4. Run `npm run docker:dev` and sign in again. The host-backed development stack has a separate database and sessions from the seeded stack. Console OTPs remain available in the Beyond API logs.
+
 ### Connect to an existing Gymatrix API
 
 Copy [the Compose environment example](.env.compose.example) to `.env` in this directory. Fill in the Beyond database password, throttle key, proxy token, Gymatrix API origin and service token, and Twilio Verify credentials. Generate each of the three local secrets independently, for example with `openssl rand -hex 32`. Gymatrix must have migration `0053_beyond_member_access` and your gym in its Beyond enablement list.

@@ -35,7 +35,7 @@ export function readConfig(source: NodeJS.ProcessEnv = process.env) {
   }
   if (config.OTP_DELIVERY === "console" && (config.NODE_ENV !== "development"
     || !["localhost", "127.0.0.1", "[::1]"].includes(app.hostname)
-    || gym.origin !== "http://gymatrix:5000")) {
+    || !["http://gymatrix:5000", "http://host.docker.internal:5000"].includes(gym.origin))) {
     throw new Error("Console OTP requires the local Docker development stack");
   }
   if (config.OTP_DELIVERY === "twilio" && config.NODE_ENV !== "test"
