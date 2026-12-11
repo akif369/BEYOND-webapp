@@ -20,6 +20,10 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
   gymUrl.pathname = "/" + gymDb;
   memberUrl.pathname = "/" + memberDb;
   const gym = Fastify();
+  let offline = false;
+  gym.addHook("onRequest", async (req, reply) => {
+    if (offline && req.url.startsWith("/internal/")) return reply.code(503).send({});
+  });
   let app;
   let db;
   let beyond;
@@ -84,10 +88,11 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
       async start(phone) { return "verification:" + phone; },
       async verify(reference, phone, code) { return reference === "verification:" + phone && code === "421739"; },
     };
+    const appConfigKey = randomUUID();
     app = await buildApp({
       NODE_ENV: "test", APP_ORIGIN: origin, DATABASE_URL: memberUrl.href,
       GYMATRIX_API_ORIGIN: gymOrigin, GYMATRIX_SERVICE_TOKEN: serviceToken,
-      THROTTLE_HMAC_KEY: randomUUID(), SMS_DAILY_LIMIT: 10,
+      THROTTLE_HMAC_KEY: appConfigKey, SMS_DAILY_LIMIT: 10,
     }, sms);
     const cookieHeader = (response, name) => response.cookies.find(item => item.name === name)?.value;
     async function signIn(phone) {
@@ -202,7 +207,7 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     assert.equal((await updateGrant(true)).statusCode, 204);
     if (process.env.BEYOND_TEST_CHROME) {
       await beyond`UPDATE otp_challenges SET resend_after = now(), locked_until = now() WHERE phone = ${inPilot}`;
-      await smokeBrowser({ origin, backend, connectionId: connection.id, passId: term.id, phone: inPilot });
+      await smokeBrowser({ origin, backend, connectionId: connection.id, passId: term.id, phone: inPilot, setOffline: value => { offline = value; } });
     }
     assert.equal((await updateGrant(false, friend)).statusCode, 204);
     assert.equal((await get(sharedBase + "/pass-history")).statusCode, 404);
@@ -214,6 +219,41 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
     await db`UPDATE members SET phone = '+919876500015', primary_member_id = NULL, phone_relationship = NULL WHERE id = ${dependent}`;
     assert.equal((await get(delegatedPath)).statusCode, 404);
     assert.equal((await db`SELECT member_id FROM beyond_delegated_access WHERE member_id = ${dependent}`).length, 0);
+    const { gymMirror } = require("../api-dist/api/gym-mirror");
+    const worker = gymMirror(memberUrl.href, async (path, payload) => {
+      const result = await gym.inject({ method:"POST", url:"/internal/beyond/v1/"+path, payload,
+        headers:{authorization:"Bearer "+serviceToken} });
+      if (result.statusCode === 404) return null;
+      assert.equal(result.statusCode,200,result.body);
+      return result.json();
+    }, appConfigKey);
+    try {
+      await beyond`UPDATE gym_snapshots SET attempted_at=now()-interval '10 minutes'`;
+      await worker.tick();
+      assert.ok((await beyond`SELECT 1 FROM gym_resource_pages WHERE phone=${inPilot} AND connection_id=${connection.id} AND resource='pass-history'`).length);
+    } finally { await worker.close(); }
+    const fresh = (await get("/me?include=passes")).json();
+    await get(base + "/workouts");
+    offline = true;
+    const cached = (await get("/me?include=passes")).json();
+    assert.equal(cached.offline, true);
+    assert.deepEqual(cached.connections, fresh.connections);
+    assert.equal((await get(base + "/workouts")).json().items[0].name, "Strength");
+    assert.equal((await get(base + "/passes/" + term.id)).json().item.id, term.id);
+    assert.equal((await get(base + "/workouts", outsider)).statusCode, 404);
+    const post = (url, payload) => app.inject({method:"POST", url:"/api/v1"+url, cookies, headers:{origin}, payload});
+    const order = {id:randomUUID(), productId:"shaker", quantity:2};
+    assert.equal((await post("/shop/requests",order)).statusCode,204);
+    assert.equal((await post("/shop/requests",order)).statusCode,204);
+    assert.equal((await get("/shop")).json().requests.filter(item => item.id === order.id).length,1);
+    assert.equal((await get("/shop",outsider)).json().requests.length,0);
+    assert.equal((await post("/training",{id:randomUUID(),name:"Walk",minutes:30})).statusCode,204);
+    assert.equal((await get("/training")).json().sessions[0].name,"Walk");
+    await beyond`UPDATE gym_snapshots SET synced_at=now()-interval '16 minutes' WHERE phone=${inPilot}`;
+    assert.equal((await get("/me?include=passes")).json().connections.length,1);
+    offline = false;
+    await new Promise(resolve => setTimeout(resolve,5100));
+    assert.equal((await get("/me?include=passes")).json().offline,false);
     assert.equal((await app.inject({ method: "POST", url: "/api/v1/auth/logout", headers: { origin }, cookies })).statusCode, 204);
     assert.equal((await get("/me")).statusCode, 401);
   } finally {
@@ -258,7 +298,7 @@ async function serveStaticTestSite(getApp) {
   return web;
 }
 
-async function smokeBrowser({ origin, backend, connectionId, passId, phone }) {
+async function smokeBrowser({ origin, backend, connectionId, passId, phone, setOffline }) {
   const { default: puppeteer } = await import(require("node:url").pathToFileURL(require.resolve("puppeteer", { paths: [backend] })));
   let browser;
   try {
@@ -303,6 +343,19 @@ async function smokeBrowser({ origin, backend, connectionId, passId, phone }) {
     await page.waitForFunction(() => document.querySelector("h1")?.textContent.includes("Pass history"));
     await page.waitForFunction(() => document.querySelector(".membership-card h2")?.textContent === "Asha Member");
     assert.equal(await page.$$eval(".membership-card", items => items.length), 1);
+    setOffline(true);
+    await page.goto(origin + "/", { waitUntil: "networkidle0" });
+    await page.waitForFunction(() => document.body.textContent.includes("Gymatrix is offline") && document.querySelectorAll(".membership-card").length === 3);
+    await page.goto(origin + "/shop/", { waitUntil: "networkidle0" });
+    await page.click('button[aria-label="Request Mix Shaker"]');
+    await page.waitForFunction(() => document.body.textContent.includes("Item request saved."));
+    await page.goto(origin + "/workouts/", { waitUntil: "networkidle0" });
+    await page.type('input[name="name"]', "Browser session");
+    await page.type('input[name="minutes"]', "20");
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => document.body.textContent.includes("Workout logged."));
+    setOffline(false);
+    await new Promise(resolve => setTimeout(resolve,5100));
     await page.click(".header-wrap button");
     await page.waitForSelector("#login-phone");
   } finally {

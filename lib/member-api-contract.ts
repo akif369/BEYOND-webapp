@@ -33,11 +33,19 @@ export const workout = z.object({
     reps: z.string().nullable(), durationSeconds: z.number().nullable(), restSeconds: z.number().nullable(),
   })),
 });
-export const memberData = <T extends z.ZodType>(item: T) => z.object({ asOf: timestamp, items: z.array(item) });
-export const sessionData = z.object({ connections: z.array(connection) });
+export const memberData = <T extends z.ZodType>(item: T) => z.object({ offline: z.boolean().optional(), asOf: timestamp, items: z.array(item) });
+export const sessionData = z.object({ connections: z.array(connection), offline: z.boolean().optional(), syncedAt: timestamp.nullable().optional() });
 export const passHistory = memberData(pass).extend({ next: z.uuid().nullable() });
 export const attendancePage = memberData(visit).extend({ nextCursor: z.string().nullable() });
 export type Connection = z.infer<typeof connection>;
 export type Pass = z.infer<typeof pass>;
 export type Visit = z.infer<typeof visit>;
 export type Workout = z.infer<typeof workout>;
+export const product = z.object({ id: z.string(), name: z.string(), price: z.number().int(), image: z.string() });
+export const shopData = z.object({
+  products: z.array(product),
+  requests: z.array(z.object({ id: z.uuid(), name: z.string(), quantity: z.number(), total: z.number(), createdAt: timestamp })),
+});
+export const trainingData = z.object({ sessions: z.array(z.object({
+  id: z.uuid(), name: z.string(), minutes: z.number(), createdAt: timestamp,
+})) });

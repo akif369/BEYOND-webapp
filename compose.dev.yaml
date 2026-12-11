@@ -17,10 +17,6 @@ services:
     environment:
       NODE_ENV: development
       OTP_DELIVERY: console
-    depends_on:
-      gymatrix:
-        condition: service_healthy
-        required: false
 
   web:
     build: !reset null

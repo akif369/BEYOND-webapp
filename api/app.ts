@@ -4,7 +4,9 @@ import Fastify, { LogController, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import postgres from "postgres";
 import { z } from "zod";
-import { gymConnections, memberData, pass, phoneNumber, visit, workout } from "../lib/member-api-contract";
+import { gymMirror, GymUnavailable } from "./gym-mirror";
+import { customerRoutes } from "./customer";
+import { memberData, pass, phoneNumber, visit, workout } from "../lib/member-api-contract";
 import type { Config } from "./config";
 import type { Sms } from "./sms";
 
@@ -70,8 +72,9 @@ export async function buildApp(config: Config, sms: Sms) {
     return reply.code(503).send({ error: "UNAVAILABLE" });
   });
   let upstreamRequests = 0;
+  let retryUpstreamAt = 0;
   async function gymatrix(path: string, payload: unknown, requestId: string): Promise<unknown> {
-    if (upstreamRequests >= 12) throw new ApiError(503, "GYMATRIX_UNAVAILABLE");
+    if (Date.now() < retryUpstreamAt || upstreamRequests >= 12) throw new GymUnavailable();
     upstreamRequests++;
     try {
       const response = await fetch(`${config.GYMATRIX_API_ORIGIN}/internal/beyond/v1/${path}`, {
@@ -79,10 +82,13 @@ export async function buildApp(config: Config, sms: Sms) {
         headers: { Authorization: `Bearer ${config.GYMATRIX_SERVICE_TOKEN}`, "Content-Type": "application/json", "X-Request-Id": requestId },
       });
       if (response.status === 404 && path.startsWith("member-data/")) return null;
-      if (!response.ok) throw new Error("Upstream failed");
+      if (!response.ok && response.status < 500 && response.status !== 429) throw new ApiError(503, "GYMATRIX_REJECTED");
+      if (!response.ok) throw new GymUnavailable();
       return await response.json();
-    } catch {
-      throw new ApiError(503, "GYMATRIX_UNAVAILABLE");
+    } catch (error) {
+      if (error instanceof ApiError || error instanceof SyntaxError) throw error;
+      retryUpstreamAt = Date.now() + 5000;
+      throw new GymUnavailable();
     } finally {
       upstreamRequests--;
     }
@@ -197,40 +203,24 @@ export async function buildApp(config: Config, sms: Sms) {
     if (value && tokenPattern.test(value)) await sql`DELETE FROM member_sessions WHERE token_hash = ${hash(value)}`;
     return reply.clearCookie(sessionCookie, cookieOptions).clearCookie(challengeCookie, cookieOptions).code(204).send();
   });
+  const mirror = gymMirror(config.DATABASE_URL, gymatrix, config.THROTTLE_HMAC_KEY);
+  customerRoutes(app, sql, session, async phone => {
+    await sql.begin(tx => rateLimit(tx, "member-writes", phone, 60, 30));
+  });
+  app.get("/api/v1/account", async request => { await session(request); return { connections: [] }; });
   app.get("/api/v1/me", async request => {
     const { phone } = await session(request);
     const { include } = z.object({ include: z.literal("passes").optional() }).parse(request.query);
-    const matches = gymConnections.parse(await gymatrix("connections", { phone, includePasses: include === "passes" }, request.id));
-    if (!matches.length) return { connections: [] };
-    const references = await sql.begin(async tx => {
-      const values = matches.map(match => ({ organization_id: match.organizationId, member_id: match.memberId }));
-      await tx`INSERT INTO connection_references ${tx(values, "organization_id", "member_id")} ON CONFLICT DO NOTHING`;
-      return tx<{ id: string; organization_id: string; member_id: string }[]>`
-        SELECT r.id, r.organization_id, r.member_id FROM connection_references r
-        JOIN unnest(${tx.array(matches.map(match => match.organizationId))}::uuid[],
-          ${tx.array(matches.map(match => match.memberId))}::uuid[]) AS matches(org, member)
-        ON r.organization_id = matches.org AND r.member_id = matches.member
-      `;
-    });
-    return { connections: matches.flatMap(({ organizationId, memberId, ...display }) => {
-      const ref = references.find(row => row.organization_id === organizationId && row.member_id === memberId);
-      const gymId = createHmac("sha256", config.THROTTLE_HMAC_KEY).update("gym:" + organizationId).digest("base64url");
-      return ref ? [{ id: ref.id, gymId, ...display }] : [];
-    }) };
+    const result = await mirror.overview(phone, request.id);
+    if (!result) throw new ApiError(503, "UNAVAILABLE");
+    return include ? result : { ...result, connections: result.connections.map(({ effectivePass, asOf, ...profile }) => profile) };
   });
-
-  async function connectionData(request: FastifyRequest, resource: string, filters?: { before?: z.infer<typeof cursorSchema>; passId?: string; after?: string }) {
+  async function connectionData(request: FastifyRequest, resource: string, filters = {}){
     const { phone } = await session(request);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const [ref] = await sql<{ organization_id: string; member_id: string }[]>`
-      SELECT organization_id, member_id FROM connection_references WHERE id = ${id}
-    `;
-    if (!ref) throw new ApiError(404, "NOT_FOUND");
-    const data = await gymatrix(`member-data/${resource}`, {
-      phone, organizationId: ref.organization_id, memberId: ref.member_id, ...filters,
-    }, request.id);
-    if (data === null) throw new ApiError(404, "NOT_FOUND");
-    return data;
+    const result = await mirror.resource(phone,id,resource,filters,request.id);
+    if (result === null) throw new ApiError(404, "NOT_FOUND");
+    return result;
   }
 
   app.get("/api/v1/connections/:id/passes", async request =>
@@ -239,14 +229,14 @@ export async function buildApp(config: Config, sms: Sms) {
     const filters = z.object({ after: z.uuid().optional() }).parse(request.query);
     const result = memberData(pass).parse(await connectionData(request, "pass-history", filters));
     const items = result.items.slice(0, 30);
-    return { asOf: result.asOf, items, next: result.items.length > 30 ? items[29].id : null };
+    return { offline: result.offline, asOf: result.asOf, items, next: result.items.length > 30 ? items[29].id : null };
   });
   app.get("/api/v1/connections/:id/passes/:passId", async request => {
     const { passId } = z.object({ passId: z.uuid() }).parse(request.params);
     const result = memberData(pass).parse(await connectionData(request, "passes", { passId }));
     const match = result.items.find(item => item.id === passId);
     if (!match) throw new ApiError(404, "NOT_FOUND");
-    return { asOf: result.asOf, item: match };
+    return { offline: result.offline, asOf: result.asOf, item: match };
   });
   app.get("/api/v1/connections/:id/workouts", async request =>
     memberData(workout).parse(await connectionData(request, "workouts")));
@@ -265,7 +255,7 @@ export async function buildApp(config: Config, sms: Sms) {
     const last = items.at(-1);
     const nextCursor = last && result.items.length > 25
       ? Buffer.from(JSON.stringify({ time: last.checkInAt, id: last.id })).toString("base64url") : null;
-    return { asOf: result.asOf, items, nextCursor };
+    return { offline: result.offline, asOf: result.asOf, items, nextCursor };
   });
 
   async function cleanup() {
@@ -279,9 +269,12 @@ export async function buildApp(config: Config, sms: Sms) {
       app.log.warn("Expired member records could not be removed");
     }
   }
+  const syncTimer = setInterval(() => void mirror.tick().catch(() => app.log.warn("Gym sync will retry")), 30_000).unref();
   const sweeper = setInterval(() => void cleanup(), 60_000).unref();
   app.addHook("onClose", async () => {
+    clearInterval(syncTimer);
     clearInterval(sweeper);
+    await mirror.close();
     await sql.end({ timeout: 5 });
   });
   return app;

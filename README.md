@@ -2,6 +2,14 @@
 
 BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify member API is under `api/`. Gymatrix decides access and membership status.
 
+## Member data during a Gymatrix outage
+
+Beyond PostgreSQL stores the last verified profile and effective pass for each linked connection. Opening or refreshing the gym screens revalidates the verified phone with Gymatrix. A bounded worker scans active sessions every 30 seconds, refreshes due profiles after five minutes and warms the first page of history, visits and assigned workouts. Additional pages are saved when opened. Successful synchronization removes withdrawn connections and discards pages on scope changes.
+
+After a transient upstream failure, each API process waits five seconds before probing Gymatrix again. When Gymatrix is unreachable, Beyond shows the last successful sync time. The offline viewing window is 24 hours for a primary profile and 15 minutes for a linked profile. A withdrawal made during an outage can therefore take up to 15 minutes to take effect on a linked profile. Unvisited profiles require a successful initial sync. Snapshots are for display. The Beyond service, database and SMS verification service must still be reachable.
+
+Shop item requests and personal workout logs belong to the verified Beyond account and work independently of Gymatrix. The catalog uses INR prices managed in Beyond PostgreSQL. Item requests record the product and quoted price without collecting payment or promising fulfillment. Both screens display the latest 50 records. Repeated submissions with the same request ID are idempotent.
+
 ## Run with Docker Compose
 
 ### Local development with sample data
@@ -80,7 +88,7 @@ Run `npm run typecheck` for TypeScript checks and `npm run build` to create a st
 5. Apply Gymatrix migrations through `0055_beyond_default_linked_access` before deploying the updated Gymatrix API. In enabled gyms, verifying the shared phone gives access to the passes, visits, and assigned workouts of profiles linked to the primary member. Existing restrictions carry forward. In Gymatrix, open **Activity → Beyond Matrix access** on the primary or linked member’s profile to withdraw or restore access for an individual. Withdrawals and pass-only restrictions stay with the member record if the phone link changes. Home and Passes show one card per authorized member in the selected gym. Use the Member selector on Passes to open that person’s term history.
 6. Test an actual SMS, deep link, shared profile, visit, assigned workout, freeze, renewal, and withdrawal against staging. Compare Gymatrix owner API latency before and during a forecast-peak load test. Verify logs redact member identifiers and credentials, and verify backup restoration. To stop a pilot, remove its organization from the Gymatrix enablement list and restart the backend with the updated configuration.
 
-Passes are for display. Self-logged activity, personal workout sync, member-paid renewals, and shop checkout remain later releases in [the integration plan](plan.md).
+Passes are for display. Member-paid renewals and paid shop checkout remain later releases in [the integration plan](plan.md).
 
 ## Integration tests
 

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { ArrowUpRight, Fingerprint, MapPin } from "lucide-react";
+import { CustomerShop, PersonalTraining } from "@/components/customer-workspace";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { jsonPost, MemberApiError, memberRequest } from "@/lib/live-member-api";
@@ -15,6 +16,7 @@ const sections = [
   { href: "/memberships/", label: "Passes" },
   { href: "/activity/", label: "Visits" },
   { href: "/workouts/", label: "Workouts" },
+  { href: "/shop/", label: "Shop" },
   { href: "/profile/", label: "Profile" },
 ];
 const relationshipLabels = { PRIMARY: "Primary", FAMILY: "Family", FRIEND: "Friend", OTHER: "Other" };
@@ -76,7 +78,8 @@ export function LiveMemberArea() {
   const pathname = usePathname();
   const query = useSearchParams();
   const router = useRouter();
-  const { value, status, retry } = useMemberRead("/me?include=passes", sessionData);
+  const shopping = pathname.startsWith("/shop");
+  const { value, status, retry } = useMemberRead(shopping ? "/account" : "/me?include=passes", sessionData);
   const gyms = groupByGym(value?.connections ?? []);
   const gymOptions = Array.from(gyms.values(), profiles => profiles[0]);
   const requested = query.get("connection");
@@ -95,15 +98,17 @@ export function LiveMemberArea() {
   const [logoutError, setLogoutError] = useState(false);
 
   useEffect(() => {
+    const timer = window.setInterval(() => { if (!document.hidden && !shopping) retry(); }, 300000);
     function onVisible() { if (document.visibilityState === "visible") retry(); }
     function onPageShow(event: PageTransitionEvent) { if (event.persisted) retry(); }
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onPageShow);
     return () => {
+      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [retry]);
+  }, [retry, shopping]);
   useEffect(() => {
     if (status === 401) router.replace(`/login/?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [router, status]);
@@ -113,7 +118,7 @@ export function LiveMemberArea() {
   }
   function navHref(base: string) {
     const activity = base === "/activity/" || base === "/workouts/";
-    return href(base, activity && selected?.passOnly ? gymProfiles[0]?.id : selected?.id);
+    return href(base, activity && selected?.passOnly ? gymProfiles[0]?.id : selected?.id ?? requested ?? undefined);
   }
 
   async function logout() {
@@ -148,7 +153,7 @@ export function LiveMemberArea() {
       {!value ? <ReadState status={status} retry={retry} /> : <>
         <header className="page-intro page-intro-row membership-intro">
           <div>
-            <h1>{detailId ? "Member pass" : history ? "Pass history" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${gymProfiles[0]?.displayName ?? selected.displayName}` : "Your membership"}<span>.</span></h1>
+            <h1>{shopping ? "Shop" : detailId ? "Member pass" : history ? "Pass history" : profile ? "Profile" : visits ? "Gym visits" : workouts ? "Assigned workouts" : membershipPage ? "Memberships" : selected ? `Hi, ${gymProfiles[0]?.displayName ?? selected.displayName}` : "Your membership"}<span>.</span></h1>
             {selected && <p>{selected.gym}{selected.branch ? ` · ${selected.branch}` : ""}</p>}
           </div>
           <div className="live-selectors">
@@ -178,8 +183,14 @@ export function LiveMemberArea() {
             </label>}
           </div>
         </header>
-        {overview && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to check their linked profile and sharing settings.</p>}
-        {!selected ? <div className="empty-state">
+        {value.offline && <div role="status" className="field-note">
+          {value.syncedAt ? `Gymatrix is offline. Last checked ${new Date(value.syncedAt).toLocaleString()}.` : "Gymatrix is offline. Your gym records will appear after the first successful sync."}
+          {" "}<button type="button" className="section-link" onClick={retry}>Refresh gym data</button>
+        </div>}
+        {workouts && <PersonalTraining />}
+        {workouts && selected && <h2>Gym-assigned workouts</h2>}
+        {overview && !value.offline && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to check their linked profile and sharing settings.</p>}
+        {shopping ? <CustomerShop /> : !selected && value.offline ? null : !selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}
         </div> : isHome || overview ? <HomePasses profiles={gymProfiles} />
@@ -194,7 +205,7 @@ export function LiveMemberArea() {
 }
 
 const passesSchema = memberData(pass);
-const detailSchema = z.object({ asOf: z.iso.datetime({ offset: true }), item: pass });
+const detailSchema = z.object({ offline: z.boolean().optional(), asOf: z.iso.datetime({ offset: true }), item: pass });
 function HomePasses({ profiles }: { profiles: Connection[] }) {
   return <section className="membership-grid" aria-label="Member passes at this gym">
     {profiles.map(connection => connection.asOf
@@ -231,7 +242,7 @@ function PassList({ connection, after }: { connection: Connection; after: string
   const { value, status, retry } = useMemberRead(path, passHistory);
   if (!value) return <ReadState status={status} retry={retry} />;
   if (!value.items.length) return <p className="empty-state">No membership is on file for this profile.</p>;
-  return <><section className="membership-grid" aria-label={`Pass history for ${connection.displayName}`}>
+  return <><SavedAt value={value} /><section className="membership-grid" aria-label={`Pass history for ${connection.displayName}`}>
     {value.items.map(item => <PassCard key={item.id} item={item} connection={connection} asOf={value.asOf} />)}
   </section>
     {value.next && <Link className="section-link" href={historyHref(connection.id, value.next)}>Older terms</Link>}
@@ -241,16 +252,20 @@ function PassDetail({ connection, id }: { connection: Connection; id: string }) 
   const { value, status, retry } = useMemberRead(`/connections/${connection.id}/passes/${encodeURIComponent(id)}`, detailSchema);
   return <>
     <Link className="section-link mb-4" href={historyHref(connection.id)}>Pass history for {connection.displayName}</Link>
-    {value ? <div className="detail-grid"><PassCard item={value.item} asOf={value.asOf} connection={connection} detail /></div>
+    {value && <SavedAt value={value} />}{value ? <div className="detail-grid"><PassCard item={value.item} asOf={value.asOf} connection={connection} detail /></div>
       : <ReadState status={status === 400 ? 404 : status} retry={retry} />}
   </>;
+}
+
+function SavedAt({ value }: { value: { offline?: boolean; asOf: string } }) {
+  return value.offline ? <p role="status" className="field-note">Saved gym record - {new Date(value.asOf).toLocaleString()}</p> : null;
 }
 
 const labels = { PENDING: "Pending", ACTIVE: "Active", FROZEN: "Frozen", EXPIRED: "Expired", CANCELLED: "Cancelled" };
 function PassCard({ item, connection, asOf, detail, home }: { item: Pass; connection: Connection; asOf: string; detail?: boolean; home?: boolean }) {
   const expiry = Date.parse(item.expiresAt);
   const expiring = item.status === "ACTIVE" && expiry - Date.parse(asOf) <= 7 * 86_400_000;
-  const status = expiring ? "Expiring soon" : labels[item.status];
+  const status = item.status === "ACTIVE" && expiry <= Date.now() ? "Expired" : expiring ? "Expiring soon" : labels[item.status];
   const statusClass = status.toLowerCase().replaceAll(" ", "-");
   const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: item.timezone });
   return <article className={`membership-card pass-${statusClass}`}>
@@ -303,7 +318,7 @@ function VisitList({ connection }: { connection: Connection }) {
   if (!value) return <ReadState status={status} retry={retry} />;
   if (!value.items.length) return <p className="empty-state">No gym visits recorded yet.</p>;
   return <>
-    <ul className="live-records">
+    <SavedAt value={value} /><ul className="live-records">
       {[...value.items, ...(more?.items ?? [])].map(item => <li key={item.id}>
         <strong>{item.branch ?? connection.gym}</strong>
         <span>{visitTime.format(new Date(item.checkInAt))}</span>
@@ -320,7 +335,7 @@ function WorkoutList({ connection }: { connection: Connection }) {
   const { value, status, retry } = useMemberRead(`/connections/${connection.id}/workouts`, workoutsSchema);
   if (!value) return <ReadState status={status} retry={retry} />;
   if (!value.items.length) return <p className="empty-state">Your gym hasn’t assigned a workout yet.</p>;
-  return <section className="live-records">
+  return <section className="live-records"><SavedAt value={value} />
     {value.items.map(item => <details key={item.id}>
       <summary>{item.name}</summary>
       {item.description && <p>{item.description}</p>}
