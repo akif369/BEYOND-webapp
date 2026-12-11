@@ -272,7 +272,10 @@ test("verified sessions read live, authorized Gymatrix data", { skip: !server },
 async function serveStaticTestSite(getApp) {
   const http = require("node:http");
   const site = resolve("out");
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json" };
+  const types = {
+    ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp",
+    ".json": "application/json", ".txt": "text/plain", ".woff2": "font/woff2",
+  };
   const web = http.createServer(async (request, response) => {
     try {
       const path = new URL(request.url, "http://localhost").pathname;
@@ -304,23 +307,29 @@ async function smokeBrowser({ origin, backend, connectionId, passId, phone, setO
   try {
     browser = await puppeteer.launch({ executablePath: process.env.BEYOND_TEST_CHROME, headless: true });
     const page = await browser.newPage();
-    await page.setViewport({ width: 390, height: 844 });
+    await page.setViewport({ width: 320, height: 720 });
+    async function fits(selector) {
+      await page.waitForSelector(selector);
+      assert.equal(await page.$eval("html", el => el.scrollWidth <= el.clientWidth), true, page.url());
+    }
+    await page.goto(origin + "/get-started/", { waitUntil: "networkidle0" });
+    await fits(".start-actions");
     await page.goto(`${origin}/memberships/?connection=${connectionId}&id=${passId}`, { waitUntil: "networkidle0" });
-    await page.waitForSelector("#login-phone");
+    await fits("#login-phone");
     await page.type("#login-phone", phone.slice(3));
     const [sent] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith("/auth/challenges")),
       page.click("form button[type=submit]"),
     ]);
     assert.equal(sent.status(), 202, await sent.text());
-    await page.waitForSelector("#login-code");
+    await fits("#login-code");
     await page.type("#login-code", "421739");
     const [verified] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith("/verify")),
       page.click("form button[type=submit]"),
     ]);
     assert.equal(verified.status(), 204);
-    await page.waitForSelector(".membership-card");
+    await fits(".membership-card");
     assert.match(await page.$eval(".membership-card", card => card.textContent), /Monthly/);
     assert.match(page.url(), new RegExp(passId));
     await page.reload({ waitUntil: "networkidle0" });
@@ -357,20 +366,38 @@ async function smokeBrowser({ origin, backend, connectionId, passId, phone, setO
     await page.waitForFunction(() => document.querySelector("h1")?.textContent.includes("Pass history"));
     await page.waitForFunction(() => document.querySelector(".membership-card h2")?.textContent === "Asha Member");
     assert.equal(await page.$$eval(".membership-card", items => items.length), 1);
+    await page.setViewport({ width: 320, height: 720 });
+    await page.goto(origin + "/activity/?connection=" + connectionId, { waitUntil: "networkidle0" });
+    await fits(".member-visits li");
+    await page.click(".member-profile-shortcut");
+    await fits(".member-fields");
+    assert.match(await page.$eval(".member-identity", el => el.textContent), /Ravi Member/);
+    await page.goto(origin + "/workouts/?connection=" + connectionId, { waitUntil: "networkidle0" });
+    const assignedWorkout = ".assigned-workouts details";
+    await fits(assignedWorkout + " summary");
+    await page.$eval(assignedWorkout + " summary", el => el.scrollIntoView({ block: "center" }));
+    await page.locator(assignedWorkout + " summary").click();
+    await page.waitForSelector(assignedWorkout + "[open]");
+    await page.setViewport({ width: 768, height: 900 });
+    await fits(".desktop-nav");
+    await page.setViewport({ width: 320, height: 720 });
     setOffline(true);
     await page.goto(origin + "/", { waitUntil: "networkidle0" });
     await page.waitForFunction(() => document.body.textContent.includes("Gymatrix is offline") && document.querySelectorAll(".membership-card").length === 3);
     await page.goto(origin + "/shop/", { waitUntil: "networkidle0" });
+    await fits(".member-products article");
     await page.click('button[aria-label="Request Mix Shaker"]');
     await page.waitForFunction(() => document.body.textContent.includes("Item request saved."));
     await page.goto(origin + "/workouts/", { waitUntil: "networkidle0" });
+    await fits(".workout-entry");
     await page.type('input[name="name"]', "Browser session");
     await page.type('input[name="minutes"]', "20");
     await page.click('button[type="submit"]');
     await page.waitForFunction(() => document.body.textContent.includes("Workout logged."));
     setOffline(false);
     await new Promise(resolve => setTimeout(resolve,5100));
-    await page.click(".header-wrap button");
+    await page.locator(".member-profile-shortcut").click();
+    await page.locator(".profile-session button").click();
     await page.waitForSelector("#login-phone");
   } finally {
     await browser?.close();

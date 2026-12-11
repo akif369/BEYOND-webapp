@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, KeyRound, Phone, ShieldCheck } from "lucide-react";
@@ -24,6 +24,7 @@ export function LoginPage() {
   const [pendingPhone, setPendingPhone] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [sending, setSending] = useState(false);
+  const codeHeading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const signIn = useFitness((state) => state.signIn);
   const phoneForm = useForm<z.infer<typeof phoneSchema>>({ resolver: zodResolver(phoneSchema), defaultValues: { phone: "" } });
@@ -33,6 +34,10 @@ export function LoginPage() {
     if (demoMode) void useFitness.persist.rehydrate();
     else useFitness.persist.clearStorage();
   }, []);
+
+  useEffect(() => {
+    if (pendingPhone) codeHeading.current?.focus();
+  }, [pendingPhone]);
 
   function complete(phone: string) {
     if (!demoMode) return;
@@ -67,7 +72,7 @@ export function LoginPage() {
             {pendingPhone ? <>
               <button type="button" className="back-button" disabled={codeForm.formState.isSubmitting || sending} onClick={() => { setPendingPhone(""); codeForm.reset(); }}><ArrowLeft size={16} /> Change number</button>
               <span className="login-form-icon"><KeyRound size={22} /></span>
-              <h1>Enter your code</h1>
+              <h1 ref={codeHeading} tabIndex={-1}>Enter your code</h1>
               <p>{demoMode ? "Confirm the demo sign-in for" : "Enter the code sent to"} +91 {pendingPhone.slice(0, 5)} {pendingPhone.slice(5)}.</p>
               <form onSubmit={codeForm.handleSubmit(async ({ code }) => {
                 if (demoMode) {
@@ -78,7 +83,7 @@ export function LoginPage() {
                 try {
                   await memberRequest(`/auth/challenges/${challengeId}/verify`, z.undefined(), jsonPost({ code }));
                   const next = new URLSearchParams(window.location.search).get("next");
-                  const safePath = next && /^\/(?:memberships|activity|workouts|profile)(?:\/|\?|$)/.test(next) && !next.includes("\\");
+                  const safePath = next && /^\/(?:memberships|activity|workouts|shop|profile)(?:\/|\?|$)/.test(next) && !next.includes("\\");
                   router.replace(safePath ? next : "/");
                 } catch (error) {
                   codeForm.setError("code", { message: error instanceof MemberApiError && error.status === 400
@@ -86,7 +91,7 @@ export function LoginPage() {
                 }
               })} noValidate>
                 <label htmlFor="login-code">Verification code</label>
-                <input id="login-code" autoFocus className="code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" aria-invalid={!!codeForm.formState.errors.code} aria-describedby="code-help" {...codeForm.register("code")} />
+                <input id="login-code" className="code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" aria-invalid={!!codeForm.formState.errors.code} aria-describedby="code-help" {...codeForm.register("code")} />
                 <div id="code-help">{codeForm.formState.errors.code && <p className="form-error" role="alert">{codeForm.formState.errors.code.message}</p>}</div>
                 <Button type="submit" className="full-button" disabled={codeForm.formState.isSubmitting || sending}>{codeForm.formState.isSubmitting ? "Verifying…" : "Verify and sign in"}</Button>
                 {demoMode ? <div className="login-help"><ShieldCheck size={17} /><span>Use <strong>{demoCode}</strong> to sign in. This demo doesn’t send SMS.</span></div>

@@ -65,7 +65,7 @@ function useWorkspace<T>(path: string, schema: z.ZodType<T>) {
   const feedback = (
     <>
       {error && (
-        <p role="alert">
+        <p className="workspace-feedback" role="alert">
           {error}{" "}
           <button
             type="button"
@@ -76,7 +76,7 @@ function useWorkspace<T>(path: string, schema: z.ZodType<T>) {
           </button>
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p className="workspace-feedback workspace-success" role="status">{notice}</p>}
       {!error && !data && <p role="status">Loading…</p>}
     </>
   );
@@ -88,11 +88,11 @@ export function CustomerShop() {
   return (
     <>
       {feedback}
-      <section className="product-grid" aria-label="Products">
+      <section className="product-grid member-products" aria-label="Products">
         {data?.products.map((item) => (
           <article className="product-card" key={item.id}>
             <div className="product-image">
-              <img src={item.image} alt={item.name} />
+              <img src={item.image} alt="" loading="lazy" />
             </div>
             <div className="product-content">
               <h2>{item.name}</h2>
@@ -120,13 +120,13 @@ export function CustomerShop() {
         <p className="empty-state">No products available.</p>
       )}
       {!!data?.requests.length && (
-        <section className="surface-panel order-history">
+        <section className="surface-panel order-history member-history">
           <h2>Your item requests</h2>
           {data.requests.map((r) => (
             <div className="order-line" key={r.id}>
               <div>
                 <strong>{r.name}</strong>
-                <small>{dates.format(new Date(r.createdAt))} · Requested</small>
+                <small>{r.quantity} item{r.quantity === 1 ? "" : "s"} · {dates.format(new Date(r.createdAt))} · Requested</small>
               </div>
               <b>{prices.format(r.total)}</b>
             </div>
@@ -159,9 +159,9 @@ export function PersonalTraining() {
       form.reset();
   }
   return (
-    <section className="surface-panel">
+    <section className="surface-panel workout-log">
       <h2>My workout log</h2>
-      <form className="history-controls" onSubmit={submit}>
+      <form className="workout-entry" onSubmit={submit}>
         <label className="live-connection">
           Workout
           <input
@@ -173,14 +173,14 @@ export function PersonalTraining() {
         </label>
         <label className="live-connection">
           Minutes
-          <input name="minutes" type="number" required min="1" max="1440" />
+          <input name="minutes" type="number" inputMode="numeric" placeholder="30" required min="1" max="1440" />
         </label>
         <Button type="submit" disabled={busy}>
-          Log workout
+          {busy ? "Saving…" : "Log workout"}
         </Button>
       </form>
       {feedback}
-      {data && !data.sessions.length && <p>No personal workouts logged yet.</p>}
+      {data && !data.sessions.length && <p className="field-note">Your workouts will appear here after you log them.</p>}
       {data?.sessions.map((s) => (
         <div className="order-line" key={s.id}>
           <div>
