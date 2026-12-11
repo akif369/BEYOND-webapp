@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { ArrowUpRight, Fingerprint, MapPin } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Fingerprint, Footprints, MapPin, ShoppingBag } from "lucide-react";
 import { CustomerShop, PersonalTraining } from "@/components/customer-workspace";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { jsonPost, MemberApiError, memberRequest } from "@/lib/live-member-api";
-import { attendancePage, memberData, pass, passHistory, sessionData, workout, type Connection, type Pass, type Visit } from "@/lib/member-api-contract";
+import { attendancePage, memberData, pass, passHistory, sessionData, trainingData, workout, type Connection, type Pass, type Visit } from "@/lib/member-api-contract";
 
 const sections = [
   { href: "/", label: "Home" },
@@ -190,10 +190,12 @@ export function LiveMemberArea() {
         {workouts && <PersonalTraining />}
         {workouts && selected && <h2>Gym-assigned workouts</h2>}
         {overview && !value.offline && gymProfiles.length === 1 && <p className="field-note">Missing a pass for someone who shares your number? Ask your gym to check their linked profile and sharing settings.</p>}
-        {shopping ? <CustomerShop /> : !selected && value.offline ? null : !selected ? <div className="empty-state">
+        {isHome ? <MemberHome key={selected?.gymId ?? "unlinked"} profiles={gymProfiles} destination={navHref}
+          emptyMessage={requested ? "This gym profile is unavailable." : value.offline ? "Your gym passes will appear after the next successful sync." : "Ask your gym to link your registered mobile number to see your passes."} />
+          : shopping ? <CustomerShop /> : !selected && value.offline ? null : !selected ? <div className="empty-state">
           {requested ? <><p>This gym profile is unavailable.</p><Button asChild><Link href={pathname}>View available profiles</Link></Button></>
             : <p>No gym profile is linked. Ask your gym to confirm your registered number.</p>}
-        </div> : isHome || overview ? <HomePasses profiles={gymProfiles} />
+        </div> : overview ? <HomePasses profiles={gymProfiles} />
           : profile ? <section className="empty-state"><strong>{selected.displayName}</strong><p>{selected.gym}</p></section>
           : (visits || workouts) && selected.passOnly ? <p className="empty-state">This member shares membership passes only.</p>
           : visits ? <VisitList key={selected.id} connection={selected} />
@@ -206,12 +208,87 @@ export function LiveMemberArea() {
 
 const passesSchema = memberData(pass);
 const detailSchema = z.object({ offline: z.boolean().optional(), asOf: z.iso.datetime({ offset: true }), item: pass });
+function ProfilePass({ connection }: { connection: Connection }) {
+  return connection.asOf
+    ? <HomePass connection={connection} item={connection.effectivePass} asOf={connection.asOf} />
+    : <HomePassRead connection={connection} />;
+}
+
 function HomePasses({ profiles }: { profiles: Connection[] }) {
   return <section className="membership-grid" aria-label="Member passes at this gym">
-    {profiles.map(connection => connection.asOf
-      ? <HomePass key={connection.id} connection={connection} item={connection.effectivePass} asOf={connection.asOf} />
-      : <HomePassRead key={connection.id} connection={connection} />)}
+    {profiles.map(connection => <ProfilePass key={connection.id} connection={connection} />)}
   </section>;
+}
+
+function PassWallet({ profiles, emptyMessage }: { profiles: Connection[]; emptyMessage: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  function moveTo(target: number) {
+    const element = track.current;
+    const slide = element?.children.item(target) as HTMLElement | null;
+    if (element && slide) element.scrollTo({ left: slide.offsetLeft, behavior: "auto" });
+  }
+  function measure() {
+    const element = track.current;
+    if (!element) return;
+    const slides = Array.from(element.children) as HTMLElement[];
+    const lastOffset = element.scrollWidth - element.clientWidth;
+    let nearest = 0;
+    for (let i = 1; i < slides.length; i++) {
+      const midpoint = (Math.min(slides[i].offsetLeft, lastOffset) + slides[i-1].offsetLeft) / 2;
+      if (element.scrollLeft >= midpoint) nearest = i;
+    }
+    setIndex(nearest);
+  }
+  useEffect(() => {
+    if (!track.current) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(track.current);
+    return () => observer.disconnect();
+  }, [profiles.length]);
+  return <section className="home-wallet" aria-label="Your passes" aria-roledescription="carousel">
+    <div className="section-heading"><h2>Your passes</h2>
+      {profiles.length > 1 && <div className="wallet-controls">
+        <span aria-live="polite">{index + 1} / {profiles.length}</span>
+        <button type="button" aria-label="Previous pass" disabled={!index} onClick={() => moveTo(index-1)}><ChevronLeft size={18} /></button>
+        <button type="button" aria-label="Next pass" disabled={index >= profiles.length-1} onClick={() => moveTo(index+1)}><ChevronRight size={18} /></button>
+      </div>}
+    </div>
+    {profiles.length ? <div className="wallet-track" ref={track} onScroll={measure} tabIndex={0} role="group" aria-label="Membership cards"
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget) return;
+        const target = { ArrowLeft: index-1, ArrowRight: index+1, Home: 0, End: profiles.length-1 }[event.key];
+        if (target !== undefined) { event.preventDefault(); moveTo(Math.max(0, Math.min(target, profiles.length-1))); }
+      }}>
+      {profiles.map((connection,i) => <div key={connection.id} className="wallet-slide" role="group" aria-roledescription="slide"
+        aria-label={`${i+1} of ${profiles.length}, ${connection.displayName}`}><ProfilePass connection={connection} /></div>)}
+    </div> : <p className="empty-state">{emptyMessage}</p>}
+  </section>;
+}
+
+function MemberHome({ profiles, destination, emptyMessage }: {
+  profiles: Connection[]; destination: (path: string) => string; emptyMessage: string;
+}) {
+  const log = useMemberRead("/training", trainingData);
+  return <div className="member-home">
+    <PassWallet profiles={profiles} emptyMessage={emptyMessage} />
+    <div className="home-shortcuts">
+      <Link href={destination("/activity/")}><Footprints aria-hidden="true" /><strong>Gym visits</strong><ArrowUpRight size={16} /></Link>
+      <Link href={destination("/shop/")}><ShoppingBag aria-hidden="true" /><strong>Shop essentials</strong><ArrowUpRight size={16} /></Link>
+    </div>
+    <section className="home-training member-training"><img src="/assets/strength.webp" alt="" />
+      <div><h2>Workout log</h2><span>Record your training and time spent.</span>
+        <Link href={destination("/workouts/")}>Log a workout <ArrowUpRight size={16} /></Link></div>
+    </section>
+    <section className="home-journal">
+      <div className="section-heading"><h2>Recent workouts</h2><Link href={destination("/workouts/")}>View all <ArrowUpRight size={15} /></Link></div>
+      {!log.value ? <ReadState status={log.status} retry={log.retry} /> : log.value.sessions.length
+        ? <ul>{log.value.sessions.slice(0,3).map(entry => <li key={entry.id}><Dumbbell size={18} aria-hidden="true" />
+          <div><strong>{entry.name}</strong><small>{new Date(entry.createdAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</small></div>
+          <b>{entry.minutes} min</b></li>)}</ul>
+        : <p>Your first logged workout will appear here.</p>}
+    </section>
+  </div>;
 }
 
 function HomePassRead({ connection }: { connection: Connection }) {

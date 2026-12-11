@@ -326,12 +326,26 @@ async function smokeBrowser({ origin, backend, connectionId, passId, phone, setO
     await page.reload({ waitUntil: "networkidle0" });
     await page.waitForSelector(".membership-card");
     await page.goto(origin + "/", { waitUntil: "networkidle0" });
-    await page.waitForFunction(() => document.querySelectorAll(".membership-grid .membership-card").length === 3);
+    await page.waitForFunction(() => document.querySelectorAll(".wallet-track .membership-card").length === 3);
     assert.deepEqual(await page.$$eval(".membership-card h2", headings => headings.map(h => h.textContent)),
       ["Ravi Member", "Asha Member", "Dev Member"]);
     assert.deepEqual(await page.$$eval(".membership-card .pass-kind", items => items.map(item => item.textContent)),
       ["Primary", "Family", "Friend"]);
     assert.equal(await page.$(".live-selectors select"), null);
+    const next = 'button[aria-label="Next pass"]';
+    await page.click(next);
+    await page.waitForFunction(() => document.querySelector(".wallet-controls span")?.textContent === "2 / 3");
+    await page.focus(".wallet-track");
+    await page.keyboard.press("End");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="Next pass"]')?.disabled);
+    await page.keyboard.press("Home");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="Previous pass"]')?.disabled);
+    assert.equal(await page.$eval("html", el => el.scrollWidth <= el.clientWidth), true);
+    assert.match(await page.$eval(".home-shortcuts", el => el.textContent), /Gym visits.*Shop essentials/);
+    await page.setViewport({ width: 1280, height: 860 });
+    await page.click(next);
+    await page.waitForFunction(() => document.querySelector(".wallet-controls span")?.textContent === "2 / 3");
+    await page.setViewport({ width: 390, height: 844 });
     await page.goto(origin + "/memberships/?connection=" + connectionId, { waitUntil: "networkidle0" });
     await page.waitForFunction(() => document.querySelectorAll(".membership-card").length === 3);
     assert.deepEqual(await page.$$eval(".membership-card h2", items => items.map(item => item.textContent)),

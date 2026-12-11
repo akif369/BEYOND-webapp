@@ -144,3 +144,38 @@
 .live-records summary { display: list-item; cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 650; }
 .live-records ol { padding-inline-start: 24px; }
 .live-records ol li { padding-block: 8px; }
+.member-home { display:grid; grid-template-areas:"wallet training" "actions journal"; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:20px 24px; padding-bottom:80px; align-items:start; }
+.home-wallet { min-width:0; grid-area:wallet; }
+.wallet-controls { display:flex; align-items:center; gap:6px; }
+.wallet-controls span { margin-right:5px; font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+.wallet-controls button { width:44px; height:44px; border:1px solid var(--line); border-radius:50%; background:var(--paper); display:grid; place-items:center; }
+.wallet-controls button:disabled { opacity:.42; }
+.wallet-track { position:relative; display:flex; gap:12px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding-bottom:6px; }
+.wallet-slide { flex:0 0 87%; min-width:0; display:grid; scroll-snap-align:start; }
+.wallet-slide:only-child { flex-basis:100%; }
+.wallet-slide .membership-card { min-height:244px; }
+.wallet-slide:nth-child(3n + 2) .membership-card { background:#252f2d; color:white; --pass-line:#ffffff42; --pass-muted:#dbe4d9; }
+.wallet-slide:nth-child(3n + 2) .pass-button { background:var(--accent); color:var(--ink); }
+.wallet-slide:nth-child(3n) .membership-card { background:#bce2d3; --pass-muted:#244c3e; }
+.member-training { grid-area:training; min-height:244px; display:grid; align-items:end; margin:52px 0 0; padding:24px; }
+.member-training h2 { font-size:clamp(2rem,4vw,3.5rem); }
+.home-shortcuts { grid-area:actions; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.home-shortcuts a { display:flex; min-height:80px; align-items:center; gap:10px; border:1px solid var(--line); border-radius:18px; background:var(--paper); padding:16px; }
+.home-shortcuts a > svg:first-child { flex:none; box-sizing:content-box; padding:9px; border-radius:50%; background:var(--accent-soft); }
+.home-shortcuts a:last-child > svg:first-child { background:#f5e2d4; }
+.home-shortcuts a > svg:last-child { margin-left:auto; flex:none; }
+.home-journal { grid-area:journal; border:1px solid var(--line); border-radius:20px; background:var(--paper); padding:12px 20px 18px; }
+.home-journal .section-heading a { display:inline-flex; gap:4px; align-items:center; min-height:44px; font-size:.85rem; }
+.home-journal ul { margin:0; padding:0; list-style:none; }
+.home-journal li { display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding:12px 0; }
+.home-journal li div { display:grid; min-width:0; overflow-wrap:anywhere; }
+.home-journal li b { margin-left:auto; white-space:nowrap; }
+.home-journal small,.home-journal > p { color:var(--muted); font-size:.875rem; }
+@media (max-width:767px) {
+  .member-home { display:flex; flex-direction:column; gap:16px; align-items:stretch; }
+  .home-shortcuts { order:1; }
+  .member-training { order:2; margin:0; min-height:178px; }
+  .home-journal { order:3; }
+  .home-shortcuts a { padding:12px; gap:6px; flex-direction:column; align-items:flex-start; justify-content:center; }
+  .home-shortcuts a > svg:last-child { display:none; }
+}
