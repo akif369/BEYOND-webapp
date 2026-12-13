@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Zap } from "lucide-react";
 
 export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="brand" aria-label="BeyondMatrix home">
-      <span className="brand-mark"><Zap size={22} fill="currentColor" strokeWidth={2.4} aria-hidden="true" /></span>
+      <img className="brand-mark" src="/icon.png" alt="" width={38} height={38} />
       <span className="brand-text">Beyond<span>Matrix</span><small>BY GYMATRIX</small></span>
     </Link>
   );

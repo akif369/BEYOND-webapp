@@ -2,6 +2,13 @@ name: beyond-member-app
 
 x-api-image: &api-image beyond-member-api:compose
 x-database-url: &database-url "postgresql://beyond:${BEYOND_DB_PASSWORD:?Set BEYOND_DB_PASSWORD in .env}@db:5432/beyond"
+x-sync-env: &sync-env
+  NODE_ENV: ${BEYOND_NODE_ENV:-development}
+  DATABASE_URL: *database-url
+  GYMATRIX_API_ORIGIN: ${GYMATRIX_API_ORIGIN:?Set GYMATRIX_API_ORIGIN in .env}
+  GYMATRIX_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN in .env}
+  GYMATRIX_MAX_RPS: ${GYMATRIX_MAX_RPS:-24}
+  THROTTLE_HMAC_KEY: ${THROTTLE_HMAC_KEY:?Set THROTTLE_HMAC_KEY in .env}
 
 services:
   db:
@@ -23,9 +30,8 @@ services:
   migrate:
     image: *api-image
     build:
-      context: .
-      dockerfile: api/Dockerfile
-    command: ["node", "api-dist/api/migrate.js", "--apply"]
+      context: ../beyond-api
+    command: ["node", "dist/migrate.js", "--apply"]
     environment:
       DATABASE_URL: *database-url
     networks: [database]
@@ -38,14 +44,10 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      NODE_ENV: ${BEYOND_NODE_ENV:-development}
+      <<: *sync-env
       HOST: 0.0.0.0
       PORT: "5001"
-      DATABASE_URL: *database-url
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:${WEB_PORT:-3001}}
-      GYMATRIX_API_ORIGIN: ${GYMATRIX_API_ORIGIN:?Set GYMATRIX_API_ORIGIN in .env}
-      GYMATRIX_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN in .env}
-      THROTTLE_HMAC_KEY: ${THROTTLE_HMAC_KEY:?Set THROTTLE_HMAC_KEY in .env}
       EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
@@ -62,6 +64,20 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+
+  worker:
+    image: *api-image
+    pull_policy: never
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    stop_grace_period: 40s
+    environment: *sync-env
+    networks: [default, database]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build:

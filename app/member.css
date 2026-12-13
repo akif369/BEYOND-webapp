@@ -196,6 +196,34 @@
 }
 .member-profile-shortcut[aria-current="page"] { background: var(--accent); border-color: var(--accent-line); }
 .member-header .member-header-logout { display: none; }
+.member-gym-trigger { background: var(--accent-soft); border-color: var(--accent-line); }
+.member-gym-action { display: none; }
+.member-gym-name {
+  max-width: clamp(64px, 100vw - 348px, 150px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.member-gym-menu { width: min(300px, calc(100vw - 24px)); }
+.member-gym-menu .gym-option { min-height: 54px; border-radius: 10px; }
+.member-gym-menu .gym-option svg { flex: none; color: var(--accent-strong); }
+.member-gym-menu small { display: block; color: var(--muted); font-size: .78rem; font-weight: 500; }
+@media (max-width: 411px), (min-width: 768px) and (max-width: 959px) {
+  .member-gym-name { display: none; }
+}
+@media (min-width: 375px) and (max-width: 411px) {
+  .member-gym-action { display: inline; white-space: nowrap; }
+  .member-gym-trigger .gym-chevron { display: none; }
+}
+@media (min-width: 768px) {
+  .member-header.has-gym-switch .header-wrap { grid-template-columns: auto 1fr auto; }
+  .member-header.has-gym-switch .desktop-nav { justify-self: center; }
+  .member-header.has-gym-switch .member-profile-shortcut { display: grid; }
+}
+@media (min-width: 768px) and (max-width: 879px) {
+  .member-header.has-gym-switch .header-wrap { padding-inline: 14px; }
+  .member-header.has-gym-switch .member-header-logout { display: none; }
+}
 .member-mobile-nav a { min-width: 0; min-height: 52px; }
 .member-mobile-nav span { overflow-wrap: normal; }
 .member-intro { align-items: start; margin-block: 24px 20px; }
@@ -232,19 +260,6 @@
 .member-main .empty-state { background: var(--paper); border: 1px solid var(--line); }
 .member-main .pass-history-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 12px; }
 .member-main .detail-grid { grid-template-columns: minmax(0, 550px); }
-.member-visits > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
-.member-visits p { color: var(--muted); margin-top: 3px; font-size: .9rem; }
-.member-visits .visit-icon, .member-avatar {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-.member-visits .visit-state { color: var(--accent-strong); font-weight: 650; }
-.member-visits + .button { width: 100%; }
 .workout-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(86px, .36fr); gap: 12px; align-items: end; margin-block: 16px; }
 .workout-entry .button { grid-column: 1 / -1; }
 .assigned-workouts { margin-top: 24px; }
@@ -268,16 +283,6 @@
 .workspace-feedback { border-radius: 12px; padding: 8px 12px; margin-block: 12px; background: #fff3d7; color: #573916; }
 .workspace-feedback button { min-height: 44px; }
 .workspace-success { background: var(--accent-soft); color: var(--accent-strong); }
-.member-profile { display: grid; gap: 14px; max-width: 640px; }
-.member-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
-.member-avatar { width: 52px; height: 52px; font-size: 1.2rem; font-weight: 700; }
-.member-identity p { margin-top: 3px; color: var(--muted); }
-.member-identity h2, .member-fields dd { overflow-wrap: anywhere; }
-.member-fields { margin: 18px 0 0; }
-.member-fields div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); }
-.member-fields dt { color: var(--muted); }
-.member-fields dd { margin: 0; font-weight: 650; text-align: end; }
-.profile-session { display: grid; gap: 12px; }
 .login-side .brand, .back-button { min-height: 44px; }
 .login-panel :is(input, .button) { font-size: 1rem; }
 .login-panel .full-button { min-height: 48px; }
@@ -300,7 +305,6 @@
   .member-products .product-image { aspect-ratio: 1.5; }
   .workout-entry { grid-template-columns: minmax(0, 1fr) minmax(90px, .35fr) auto; }
   .workout-entry .button { grid-column: auto; min-height: 48px; }
-  .member-visits + .button, .profile-session > .button { width: fit-content; }
 }
 @media (min-width: 768px) {
   .member-main { padding-bottom: 44px; }

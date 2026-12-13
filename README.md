@@ -1,16 +1,18 @@
 # BeyondMatrix Fitness
 
-BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify member API is under `api/`. Gymatrix decides access and membership status.
+BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify API and sync worker live in the sibling `../beyond-api` checkout. Both projects have their own package manifests, lockfiles, Docker build contexts and release artifacts. Gymatrix decides access and membership status.
 
 ## Member data during a Gymatrix outage
 
-Beyond PostgreSQL stores the last verified profile and effective pass for each linked connection. Opening or refreshing the gym screens revalidates the verified phone with Gymatrix. A bounded worker scans active sessions every 30 seconds, refreshes due profiles after five minutes and warms the first page of history, visits and assigned workouts. Additional pages are saved when opened. Successful synchronization removes withdrawn connections and discards pages on scope changes.
+Beyond PostgreSQL stores the last verified profile and effective pass for each linked connection. Opening or refreshing the gym screens revalidates the verified phone with Gymatrix. A separate worker checks for due profiles after five minutes and warms the first page of history, visits and assigned workouts. Only accounts with a valid session and activity in the previous 15 minutes qualify. Each pass through the queue handles up to 12 profiles and 12 pages. The worker waits 30 seconds after each pass. Additional pages are saved when opened. Successful synchronization removes withdrawn connections and discards pages on scope changes.
 
-After a transient upstream failure, each API process waits five seconds before probing Gymatrix again. When Gymatrix is unreachable, Beyond shows the last successful sync time. The offline viewing window is 24 hours for a primary profile and 15 minutes for a linked profile. A withdrawal made during an outage can therefore take up to 15 minutes to take effect on a linked profile. Unvisited profiles require a successful initial sync. Snapshots are for display. The Beyond service, database and SMS verification service must still be reachable.
+Overlapping requests for the same data share a fetch within each API instance. A PostgreSQL budget limits all replicas together to 24 Gymatrix requests per second by default. Set `GYMATRIX_MAX_RPS` consistently on every replica and adjust it using owner API latency measurements. After transient failures the shared cooldown lasts at least five seconds. When Gymatrix is unreachable, Beyond shows the last successful sync time. The offline viewing window is 24 hours for a primary profile and 15 minutes for a linked profile. A withdrawal made during an outage can therefore take up to 15 minutes to take effect on a linked profile. Unvisited profiles require a successful initial sync. Snapshots are for display. The Beyond service, database and SMS verification service must still be reachable.
 
 Shop item requests and personal workout logs belong to the verified Beyond account and work independently of Gymatrix. The catalog uses INR prices managed in Beyond PostgreSQL. Item requests record the product and quoted price without collecting payment or promising fulfillment. Both screens display the latest 50 records. Repeated submissions with the same request ID are idempotent.
 
 ## Run with Docker Compose
+
+Keep `beyond-api` and `beyond-webapp` side by side for Compose. The web-only build runs from this repository on its own.
 
 ### Local development with sample data
 
@@ -20,7 +22,7 @@ From this repository, run:
 npm run docker:dev
 ```
 
-The command creates `.env.development` with local secrets on first run and starts Next.js, Caddy, the Beyond API and database, and a local Gymatrix API and database. It applies both sets of migrations and seeds a sample membership, visit, and assigned workout. It uses the sibling Gymatrix backend checkout at `../../gymatrix/backend`.
+The command creates `.env.development` with local secrets on first run and starts Next.js, Caddy, the Beyond API, sync worker and database, and a local Gymatrix API and database. It applies both sets of migrations and seeds a sample membership, visit, and assigned workout. It uses the sibling Gymatrix backend checkout at `../../gymatrix/backend`.
 
 Open [http://localhost:3001/login/](http://localhost:3001/login/) and enter **98765 00011**. Get the six-digit code from `npm run docker:dev -- logs --tail 30 api`. Console codes are enabled only for this local development integration. Changes to `app/`, `components/`, `lib/`, and `public/` are mounted into the Next.js development server. Rerun the startup command after changing API code or dependencies.
 
@@ -30,12 +32,18 @@ Stop with `npm run docker:dev -- down`. The development databases use their own 
 
 1. Stop the current development stack with `npm run docker:dev -- stop` before changing `.env.development`.
 2. In `.env.development`, set `GYMATRIX_API_ORIGIN=http://host.docker.internal:5000`. Docker uses this hostname to reach Gymatrix on the host.
-3. In the local Gymatrix backend's `.env`, set `BEYOND_SERVICE_TOKEN` to the same value as Beyond's `GYMATRIX_SERVICE_TOKEN` and set `BEYOND_ENABLED_ORGANIZATIONS` to the comma-separated IDs of the gyms to enable. Apply Gymatrix migration `0053_beyond_member_access` and restart the local Gymatrix server.
+3. In the local Gymatrix backend's `.env`, set `BEYOND_SERVICE_TOKEN` to the same value as Beyond's `GYMATRIX_SERVICE_TOKEN` and set `BEYOND_ENABLED_ORGANIZATIONS` to the comma-separated IDs of the gyms to enable. Apply Gymatrix migrations through `0055_beyond_default_linked_access` and restart the local Gymatrix server.
 4. Run `npm run docker:dev` and sign in again. The host-backed development stack has a separate database and sessions from the seeded stack. Console OTPs remain available in the Beyond API logs.
+
+### Gymatrix is running but passes fail to sync
+
+Gymatrix's `/health/ready` checks basic database connectivity. The member lookup also requires the Beyond access tables. If `POST /internal/beyond/v1/connections` returns 503, check the Gymatrix backend's active database first. Running the API on localhost can still point it at a remote development database.
+
+From the Gymatrix backend checkout, verify the intended development database and review any pending migrations. Run `npm run db:migrate` there to apply them. The BeyondMatrix Compose migration job only updates its own database. After the retry delay, select **Refresh gym data** in BeyondMatrix. Existing sessions can sync without signing in again.
 
 ### Connect to an existing Gymatrix API
 
-Copy [the Compose environment example](.env.compose.example) to `.env` in this directory. Fill in the Beyond database password, throttle key, proxy token, Gymatrix API origin and service token, and Twilio Verify credentials. Generate each of the three local secrets independently, for example with `openssl rand -hex 32`. Gymatrix must have migration `0053_beyond_member_access` and your gym in its Beyond enablement list.
+Copy [the Compose environment example](.env.compose.example) to `.env` in this directory. Fill in the Beyond database password, throttle key, proxy token, Gymatrix API origin and service token, and Twilio Verify credentials. Generate each of the three local secrets independently, for example with `openssl rand -hex 32`. Gymatrix must have migrations through `0055_beyond_default_linked_access` and your gym in its Beyond enablement list.
 
 ```sh
 docker compose up --build -d --wait
@@ -45,24 +53,13 @@ Open [http://localhost:3001](http://localhost:3001). Compose starts PostgreSQL, 
 
 - For a Gymatrix API running on the Docker host, set `GYMATRIX_API_ORIGIN=http://host.docker.internal:<port>`. For hosted Gymatrix, use its private HTTPS integration origin and the matching service token.
 - Change `WEB_PORT` if 3001 is in use. For any browser hostname other than `localhost`, set `APP_ORIGIN` to the exact origin you open.
-- Use `docker compose logs migrate api web` to diagnose startup, and `docker compose down` to stop the stack. The `member_data` volume survives a normal stop. Changing the password in `.env` for an initialized volume also requires updating the PostgreSQL role password.
+- Use `docker compose logs migrate api worker web` to diagnose startup, and `docker compose down` to stop the stack. The `member_data` volume survives a normal stop. Changing the password in `.env` for an initialized volume also requires updating the PostgreSQL role password.
 
 ## Run locally without Docker
 
-```sh
-npm install
-npm run api:build
-npm run api:migrate
-npm run api:start
-```
+Run `npm ci` in each project. Copy `../beyond-api/.env.example` to `../beyond-api/.env` and configure Beyond PostgreSQL, the Gymatrix origin, credentials and SMS provider. In `beyond-api` run `npm run build`, then `npm run migrate`. Start `npm start` and `npm run worker` in separate terminals. The API listens on port 5001 by default.
 
-Copy `.env.api.example` to `.env.api` and fill it before running the migration or starting the API. Use a dedicated Beyond PostgreSQL database. The configured Gymatrix instance must have migration `0053_beyond_member_access` and enable the same service token and pilot organization IDs.
-
-Open a second terminal to run the webapp. The development server proxies `/api/v1` to port 5001. Visit the exact browser origin in `APP_ORIGIN`.
-
-```sh
-npm run dev
-```
+From `beyond-webapp`, run `npm run dev -- --port 3001` and open the origin specified by `APP_ORIGIN`. Next.js proxies `/api/v1` to the local member API.
 
 ### Demo build
 
@@ -81,8 +78,8 @@ Run `npm run typecheck` for TypeScript checks and `npm run build` to create a st
 
 ## Production release
 
-1. Apply Gymatrix migration `0053_beyond_member_access` on staging and ship the Gymatrix backend and owner webapp. Qualify the schema migration during a quiet period given the index builds on existing tables. Set `BEYOND_SERVICE_TOKEN` to a random secret of at least 32 characters and `BEYOND_ENABLED_ORGANIZATIONS` to a comma-separated pilot list. Route `/internal/beyond/v1/*` over a private HTTPS integration origin or restrict it at ingress to the member API. Set `GYMATRIX_API_ORIGIN` to that origin and `GYMATRIX_SERVICE_TOKEN` to the same secret. For a token rotation, Gymatrix accepts `BEYOND_PREVIOUS_SERVICE_TOKEN` alongside the current token until Beyond has switched.
-2. Build the API from this repository root with `docker build -f api/Dockerfile -t beyond-member-api .`. Run `node api-dist/api/migrate.js --apply` as a one-off migration job against the dedicated Beyond database. Run the image with its normal command to serve requests. Configure database TLS where appropriate, use injected secrets, and set the exact public web origin in `APP_ORIGIN`. Probes are `/health/live` and `/health/ready`. Size the upstream and database budgets across all replicas.
+1. Apply Gymatrix migrations through `0055_beyond_default_linked_access` on staging and ship the Gymatrix backend and owner webapp. Qualify the schema migration during a quiet period given the index builds on existing tables. Set `BEYOND_SERVICE_TOKEN` to a random secret of at least 32 characters and `BEYOND_ENABLED_ORGANIZATIONS` to a comma-separated pilot list. Route `/internal/beyond/v1/*` over a private HTTPS integration origin or restrict it at ingress to the member API. Set `GYMATRIX_API_ORIGIN` to that origin and `GYMATRIX_SERVICE_TOKEN` to the same secret. For a token rotation, Gymatrix accepts `BEYOND_PREVIOUS_SERVICE_TOKEN` alongside the current token until Beyond has switched.
+2. Build the API with `docker build -t beyond-member-api ../beyond-api`. Run `node dist/migrate.js --apply` as a one-off migration job against the dedicated Beyond database. Run the image with its normal command to serve requests and a separate instance with `node dist/worker.js` for sync. Configure database TLS where appropriate, use injected secrets, and set the exact public web origin in `APP_ORIGIN`. Probes are `/health/live` and `/health/ready`. Size the upstream and database budgets across all replicas.
 3. Provision a Twilio Verify service for six-digit SMS codes. Confirm delivery to the intended Indian carriers, configure provider spend alerts, and tune `SMS_DAILY_LIMIT` for the pilot. Keep production builds in live mode by leaving `NEXT_PUBLIC_MEMBER_MODE` unset. [Twilio Verify](https://www.twilio.com/docs/verify/api/verification)
 4. Configure the HTTPS API origin in Pages as `BEYOND_API_ORIGIN`. Give Pages the secret `BEYOND_EDGE_PROXY_TOKEN` and the API the same value as `EDGE_PROXY_TOKEN`. The Pages Function forwards the browser cookie and origin, and supplies the Cloudflare client address for throttling. For a separate same-origin reverse proxy, configure its trusted addresses using `TRUSTED_PROXIES` and bypass shared caching for `/api/v1/*`.
 5. Apply Gymatrix migrations through `0055_beyond_default_linked_access` before deploying the updated Gymatrix API. In enabled gyms, verifying the shared phone gives access to the passes, visits, and assigned workouts of profiles linked to the primary member. Existing restrictions carry forward. In Gymatrix, open **Activity → Beyond Matrix access** on the primary or linked member’s profile to withdraw or restore access for an individual. Withdrawals and pass-only restrictions stay with the member record if the phone link changes. Home and Passes show one card per authorized member in the selected gym. Use the Member selector on Passes to open that person’s term history.
@@ -92,7 +89,7 @@ Passes are for display. Member-paid renewals and paid shop checkout remain later
 
 ## Integration tests
 
-Build Gymatrix backend and Beyond API first. Run `node --test api/member.integration.cjs` from this repository with `BEYOND_TEST_DATABASE_URL` pointing to a disposable PostgreSQL server with permission to create test databases. The test applies both migration sets to fresh databases, exercises real Gymatrix queries with a fake SMS adapter, and drops its test databases.
+Build the Gymatrix backend first. Run `npm --prefix ../beyond-api test` with `BEYOND_TEST_DATABASE_URL` pointing to a disposable PostgreSQL server with permission to create test databases. The test applies both migration sets to fresh databases, exercises real Gymatrix queries with a fake SMS adapter, and drops its test databases.
 
 ## Cloudflare Pages and app updates
 

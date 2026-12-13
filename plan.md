@@ -1,6 +1,8 @@
 # Beyond Matrix and Gymatrix integration plan
 
-The first release implementation lives in this repository under `api/` and in the Gymatrix backend and owner webapp feature branches. It includes phone verification, live passes, visits, assigned workouts, and delegated access controls. See the [release guide](README.md#production-release) for staging and pilot setup. The starting point below records the state before implementation.
+See the [workout and fitness implementation plan](workout-plan.md) for the proposed expansion of personal training, assigned routines, Home, progress charts and device sync.
+
+The member API and sync worker now live in the sibling `../beyond-api` repository. This checkout owns the webapp and Compose entry points. Both builds run independently. The API and worker share a PostgreSQL request budget and contact Gymatrix through its existing private routes. See the [release guide](README.md#production-release) for staging and pilot setup. The starting point below records the state before implementation.
 
 The first production release lets a gym member verify their registered phone, open the correct membership pass, and see an owner-applied freeze or renewal on the next refresh. Launch with a display-only pass. Gymatrix continues to make admission decisions.
 

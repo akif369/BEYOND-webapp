@@ -12,6 +12,11 @@ services:
   migrate:
     image: *beyond-image
 
+  worker:
+    image: *beyond-image
+    environment:
+      NODE_ENV: development
+
   api:
     image: *beyond-image
     environment:

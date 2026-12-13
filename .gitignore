@@ -5,6 +5,4 @@ out/
 *.log
 .env*
 /api-dist/
-/.env.api
-!/.env.api.example
 !/.env.compose.example

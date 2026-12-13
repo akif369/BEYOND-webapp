@@ -34,7 +34,12 @@ export const workout = z.object({
   })),
 });
 export const memberData = <T extends z.ZodType>(item: T) => z.object({ offline: z.boolean().optional(), asOf: timestamp, items: z.array(item) });
-export const sessionData = z.object({ connections: z.array(connection), offline: z.boolean().optional(), syncedAt: timestamp.nullable().optional() });
+export const gymChoice = connection.pick({ id: true, gymId: true, gym: true, branch: true, memberNumber: true });
+export type GymChoice = z.infer<typeof gymChoice>;
+export const sessionData = z.object({
+  connections: z.array(connection), offline: z.boolean().optional(), syncedAt: timestamp.nullable().optional(),
+  preferenceKey: z.string().optional(), gymChoices: z.array(gymChoice).optional(),
+});
 export const passHistory = memberData(pass).extend({ next: z.uuid().nullable() });
 export const attendancePage = memberData(visit).extend({ nextCursor: z.string().nullable() });
 export type Connection = z.infer<typeof connection>;
