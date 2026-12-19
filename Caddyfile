@@ -1,5 +1,13 @@
 {
 	admin off
+	servers {
+		# The load balancer or CDN in front of this container. Only these may set
+		# X-Forwarded-For; otherwise every member shares the proxy's address and
+		# the per-IP sign-in limits lock everyone out. Set TRUSTED_PROXY_RANGES to
+		# your proxy's CIDR ranges (for Cloudflare, its published IP ranges).
+		trusted_proxies static {$TRUSTED_PROXY_RANGES:private_ranges}
+		trusted_proxies_strict
+	}
 }
 
 :8080 {
@@ -9,7 +17,7 @@
 	handle /api/v1/* {
 		reverse_proxy api:5001 {
 			header_up X-Beyond-Edge-Token "{env.EDGE_PROXY_TOKEN}"
-			header_up X-Beyond-Client-IP "{http.request.remote.host}"
+			header_up X-Beyond-Client-IP "{client_ip}"
 		}
 	}
 

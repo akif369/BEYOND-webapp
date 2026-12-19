@@ -8,6 +8,8 @@ x-sync-env: &sync-env
   GYMATRIX_API_ORIGIN: ${GYMATRIX_API_ORIGIN:?Set GYMATRIX_API_ORIGIN in .env}
   GYMATRIX_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN in .env}
   GYMATRIX_MAX_RPS: ${GYMATRIX_MAX_RPS:-24}
+  GYMATRIX_FRESH_SECONDS: ${GYMATRIX_FRESH_SECONDS:-30}
+  GYMATRIX_PHONE_CALLS_PER_MINUTE: ${GYMATRIX_PHONE_CALLS_PER_MINUTE:-20}
   THROTTLE_HMAC_KEY: ${THROTTLE_HMAC_KEY:?Set THROTTLE_HMAC_KEY in .env}
 
 services:
@@ -53,6 +55,7 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
       SMS_DAILY_LIMIT: ${SMS_DAILY_LIMIT:-250}
+      MEMBER_READS_PER_MINUTE: ${MEMBER_READS_PER_MINUTE:-120}
     networks: [default, database]
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -86,6 +89,7 @@ services:
     restart: unless-stopped
     environment:
       EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
+      TRUSTED_PROXY_RANGES: ${TRUSTED_PROXY_RANGES:-private_ranges}
     ports:
       - "127.0.0.1:${WEB_PORT:-3001}:8080"
     depends_on:

@@ -6,7 +6,7 @@
 	handle /api/v1/* {
 		reverse_proxy api:5001 {
 			header_up X-Beyond-Edge-Token "{env.EDGE_PROXY_TOKEN}"
-			header_up X-Beyond-Client-IP "{http.request.remote.host}"
+			header_up X-Beyond-Client-IP "{client_ip}"
 		}
 	}
 
