@@ -32,6 +32,18 @@ npm run dev:worker          # optional, in another terminal
 cd ../beyond-webapp && npm run dev -- --port 3001
 ```
 
+## Deploy on Dokploy
+
+BeyondMatrix deploys as two Dokploy Compose apps, one per repository. You provide the database and run migrations yourself.
+
+1. **Database.** Create a PostgreSQL 16 database (for example a Dokploy PostgreSQL service). Note its internal connection URL.
+2. **beyond-api app.** Create a Compose app from the `beyond-api` repository, branch `feature/beyond-gymatrix`, compose path `./docker-compose.dokploy.yml`. Paste [`.env.dokploy.example`](../beyond-api/.env.dokploy.example) into Environment and fill it in. Do not add a domain. Deploy. It runs `api` and `worker`.
+3. **Migrations.** Open the `api` container's terminal in Dokploy and run `node dist/migrate.js --apply`. Repeat after any update that adds files to `migrations/`. Until then `/health/ready` reports the API as unhealthy.
+4. **beyond-webapp app.** Create a Compose app from this repository with compose path `./docker-compose.dokploy.yml`. Set `EDGE_PROXY_TOKEN` to the same value as the API (see [`.env.dokploy.example`](.env.dokploy.example)). Under Domains, add your domain for service `web`, port `8080`, with HTTPS. Deploy.
+5. **Gymatrix.** On the Gymatrix backend, set `BEYOND_SERVICE_TOKEN` (equal to `GYMATRIX_SERVICE_TOKEN`), `BEYOND_ENABLED_ORGANIZATIONS`, and `BEYOND_ALLOWED_IPS` (your Dokploy server's outbound address), and apply its migrations through `0056`.
+
+The web app forwards `/api/v1/*` to `beyond-api:5001` on `dokploy-network`. Set `BEYOND_API_UPSTREAM` if the API runs elsewhere. `APP_ORIGIN` in the API must be exactly the web domain, for example `https://members.example.com`.
+
 ## Member data during a Gymatrix outage
 
 Beyond PostgreSQL stores the last verified profile and effective pass for each linked connection. Opening or refreshing the gym screens revalidates the verified phone with Gymatrix. A separate worker checks for due profiles after five minutes and warms the first page of history, visits and assigned workouts. Only accounts with a valid session and activity in the previous 15 minutes qualify. Each pass through the queue handles up to 12 profiles and 12 pages. The worker waits 30 seconds after each pass. Additional pages are saved when opened. Successful synchronization removes withdrawn connections and discards pages on scope changes.

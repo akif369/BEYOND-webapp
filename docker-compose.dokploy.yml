@@ -1,0 +1,26 @@
+# Dokploy: the member web app only. It serves the built app and forwards
+# /api/v1/* to the beyond-api app over dokploy-network.
+# In Dokploy -> Domains, add your domain for service "web", container port 8080, HTTPS on.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    restart: unless-stopped
+    environment:
+      EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN to the same value as beyond-api}
+      BEYOND_API_UPSTREAM: ${BEYOND_API_UPSTREAM:-beyond-api:5001}
+      # Dokploy's Traefik reaches this container from a private Docker network.
+      TRUSTED_PROXY_RANGES: ${TRUSTED_PROXY_RANGES:-private_ranges}
+    expose: ["8080"]
+    networks: [dokploy-network]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+networks:
+  dokploy-network:
+    external: true

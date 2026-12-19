@@ -15,7 +15,8 @@
 	header X-Content-Type-Options nosniff
 
 	handle /api/v1/* {
-		reverse_proxy api:5001 {
+		# The member API. Override with BEYOND_API_UPSTREAM when it runs elsewhere (e.g. Dokploy).
+		reverse_proxy {$BEYOND_API_UPSTREAM:api:5001} {
 			header_up X-Beyond-Edge-Token "{env.EDGE_PROXY_TOKEN}"
 			header_up X-Beyond-Client-IP "{client_ip}"
 		}
