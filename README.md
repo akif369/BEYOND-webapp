@@ -2,6 +2,36 @@
 
 BeyondMatrix is the Gymatrix member app. Members verify their registered Indian mobile number to view Gymatrix passes, gym visits, and assigned workouts. The Fastify API and sync worker live in the sibling `../beyond-api` checkout. Both projects have their own package manifests, lockfiles, Docker build contexts and release artifacts. Gymatrix decides access and membership status.
 
+## Quick start
+
+Keep `beyond-api` and `beyond-webapp` side by side (and `../../gymatrix/backend` for the seeded development Gymatrix). Run these from `beyond-webapp`.
+
+| Goal | Command |
+| --- | --- |
+| Deploy or update production | `npm run deploy` |
+| Production logs, status, stop | `npm run deploy -- logs -f api`, `npm run deploy -- ps`, `npm run deploy -- down` |
+| Develop everything in Docker | `npm run docker:dev` |
+| Stop the Docker development stack | `npm run docker:dev -- down` |
+
+**Production.** The first `npm run deploy` writes `.env.production` with generated database, throttle and proxy secrets, then stops. Fill in:
+- `DOMAIN` (for example `members.example.com`) to serve HTTPS directly on ports 80 and 443 with automatic certificates, or leave it empty, set `APP_ORIGIN` and put your own HTTPS proxy in front of `127.0.0.1:3001`.
+- `GYMATRIX_API_ORIGIN` and `GYMATRIX_SERVICE_TOKEN` (the same value as Gymatrix's `BEYOND_SERVICE_TOKEN`).
+- The three `TWILIO_*` settings.
+
+Run `npm run deploy` again. It checks the settings, builds the images, applies migrations and waits until the API and web are healthy. Run the same command after pulling new code. Back up `.env.production` and the `beyond-member-app_member_data` volume.
+
+**Development without Docker** (API restarts on save):
+
+```sh
+cd ../beyond-api
+cp .env.example .env        # fill in GYMATRIX_SERVICE_TOKEN and THROTTLE_HMAC_KEY
+npm run dev:db              # local PostgreSQL on 127.0.0.1:5433
+npm run dev:migrate
+npm run dev                 # API on :5001; sign-in codes print here
+npm run dev:worker          # optional, in another terminal
+cd ../beyond-webapp && npm run dev -- --port 3001
+```
+
 ## Member data during a Gymatrix outage
 
 Beyond PostgreSQL stores the last verified profile and effective pass for each linked connection. Opening or refreshing the gym screens revalidates the verified phone with Gymatrix. A separate worker checks for due profiles after five minutes and warms the first page of history, visits and assigned workouts. Only accounts with a valid session and activity in the previous 15 minutes qualify. Each pass through the queue handles up to 12 profiles and 12 pages. The worker waits 30 seconds after each pass. Additional pages are saved when opened. Successful synchronization removes withdrawn connections and discards pages on scope changes.

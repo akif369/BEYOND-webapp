@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "docker:dev": "node scripts/docker-dev.mjs",
+    "deploy": "node scripts/deploy.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit"
   },

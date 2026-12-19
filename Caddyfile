@@ -10,7 +10,7 @@
 	}
 }
 
-:8080 {
+(member_app) {
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
 
@@ -28,3 +28,11 @@
 		file_server
 	}
 }
+
+# Plain HTTP for a proxy in front of this container, and for health checks.
+:8080 {
+	import member_app
+}
+
+# compose.https.yaml mounts a site here to serve DOMAIN with automatic HTTPS.
+import /etc/caddy/sites/*.caddy

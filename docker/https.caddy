@@ -1,0 +1,6 @@
+# Served when deploying with DOMAIN set (compose.https.yaml). Caddy obtains and
+# renews the certificate automatically; ports 80 and 443 must reach this host.
+{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	import member_app
+}
