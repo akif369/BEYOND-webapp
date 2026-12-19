@@ -12,7 +12,7 @@ Shop item requests and personal workout logs belong to the verified Beyond accou
 
 ## Run with Docker Compose
 
-Keep `beyond-api` and `beyond-webapp` side by side for Compose. The web-only build runs from this repository on its own.
+Keep `beyond-api` and `beyond-webapp` side by side for Compose. This repository defines only the web container. Its `compose.yaml` and `compose.dev.yaml` include the backend services (database, migrations, API, worker and the seeded development Gymatrix) from `../beyond-api`. The web-only build runs from this repository on its own.
 
 ### Local development with sample data
 

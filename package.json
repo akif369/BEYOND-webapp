@@ -5,9 +5,6 @@
   "scripts": {
     "dev": "next dev",
     "docker:dev": "node scripts/docker-dev.mjs",
-    "api:build": "npm --prefix ../beyond-api run build",
-    "api:start": "npm --prefix ../beyond-api start",
-    "api:migrate": "npm --prefix ../beyond-api run migrate",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit"
   },

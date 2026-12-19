@@ -1,87 +1,11 @@
+# The webapp container. The backend (database, migrations, API, worker) is
+# defined in the sibling ../beyond-api checkout and included here.
 name: beyond-member-app
 
-x-api-image: &api-image beyond-member-api:compose
-x-database-url: &database-url "postgresql://beyond:${BEYOND_DB_PASSWORD:?Set BEYOND_DB_PASSWORD in .env}@db:5432/beyond"
-x-sync-env: &sync-env
-  NODE_ENV: ${BEYOND_NODE_ENV:-development}
-  DATABASE_URL: *database-url
-  GYMATRIX_API_ORIGIN: ${GYMATRIX_API_ORIGIN:?Set GYMATRIX_API_ORIGIN in .env}
-  GYMATRIX_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN in .env}
-  GYMATRIX_MAX_RPS: ${GYMATRIX_MAX_RPS:-24}
-  GYMATRIX_FRESH_SECONDS: ${GYMATRIX_FRESH_SECONDS:-30}
-  GYMATRIX_PHONE_CALLS_PER_MINUTE: ${GYMATRIX_PHONE_CALLS_PER_MINUTE:-20}
-  THROTTLE_HMAC_KEY: ${THROTTLE_HMAC_KEY:?Set THROTTLE_HMAC_KEY in .env}
+include:
+  - ../beyond-api/compose.yaml
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: beyond
-      POSTGRES_USER: beyond
-      POSTGRES_PASSWORD: ${BEYOND_DB_PASSWORD:?Set BEYOND_DB_PASSWORD in .env}
-    volumes:
-      - member_data:/var/lib/postgresql/data
-    networks: [database]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U beyond -d beyond"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-
-  migrate:
-    image: *api-image
-    build:
-      context: ../beyond-api
-    command: ["node", "dist/migrate.js", "--apply"]
-    environment:
-      DATABASE_URL: *database-url
-    networks: [database]
-    depends_on:
-      db:
-        condition: service_healthy
-
-  api:
-    image: *api-image
-    pull_policy: never
-    restart: unless-stopped
-    environment:
-      <<: *sync-env
-      HOST: 0.0.0.0
-      PORT: "5001"
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:${WEB_PORT:-3001}}
-      EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
-      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
-      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
-      TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
-      SMS_DAILY_LIMIT: ${SMS_DAILY_LIMIT:-250}
-      MEMBER_READS_PER_MINUTE: ${MEMBER_READS_PER_MINUTE:-120}
-    networks: [default, database]
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health/ready').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
-      interval: 5s
-      timeout: 4s
-      retries: 12
-
-  worker:
-    image: *api-image
-    pull_policy: never
-    command: ["node", "dist/worker.js"]
-    restart: unless-stopped
-    stop_grace_period: 40s
-    environment: *sync-env
-    networks: [default, database]
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
   web:
     build:
       context: .
@@ -100,10 +24,3 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
-
-networks:
-  database:
-    internal: true
-
-volumes:
-  member_data:

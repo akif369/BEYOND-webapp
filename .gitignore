@@ -4,5 +4,4 @@ out/
 *.tsbuildinfo
 *.log
 .env*
-/api-dist/
 !/.env.compose.example

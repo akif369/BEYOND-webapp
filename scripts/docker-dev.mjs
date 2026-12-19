@@ -33,7 +33,7 @@ const gymatrixOptions = gymatrixOrigin === "http://host.docker.internal:5000"
   ? ["--project-name", "beyond-member-dev-host"]
   : ["--profile", "seeded-gymatrix"];
 const result = spawnSync("docker", [
-  "compose", "--env-file", envFile, "-f", "compose.yaml", "-f", "compose.dev.yaml", ...gymatrixOptions,
+  "compose", "--env-file", envFile, "-f", "compose.dev.yaml", ...gymatrixOptions,
   ...(command.length ? command : ["up", "--build", "-d", "--wait"]),
 ], { cwd: fileURLToPath(root), stdio: "inherit" });
 if (result.error) throw result.error;

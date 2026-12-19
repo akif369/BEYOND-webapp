@@ -1,36 +1,33 @@
+# Local development stack: Next.js dev server behind Caddy, plus the backend's
+# development configuration from ../beyond-api. Start it with `npm run docker:dev`.
 name: beyond-member-dev
 
-x-gymatrix-image: &gymatrix-image beyond-gymatrix-dev:compose
-x-gymatrix-env: &gymatrix-env
-  NODE_ENV: test
-  DATABASE_URL: "postgresql://gymatrix:${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}@gymatrix-db:5432/gymatrix"
-  JWT_ACCESS_SECRET: ${GYMATRIX_DEV_JWT_ACCESS_SECRET:?Set GYMATRIX_DEV_JWT_ACCESS_SECRET}
-  JWT_REFRESH_SECRET: ${GYMATRIX_DEV_JWT_REFRESH_SECRET:?Set GYMATRIX_DEV_JWT_REFRESH_SECRET}
-x-beyond-image: &beyond-image beyond-member-api:dev
+include:
+  - path:
+      - ../beyond-api/compose.yaml
+      - ../beyond-api/compose.dev.yaml
 
 services:
-  migrate:
-    image: *beyond-image
-
-  worker:
-    image: *beyond-image
-    environment:
-      NODE_ENV: development
-
-  api:
-    image: *beyond-image
-    environment:
-      NODE_ENV: development
-      OTP_DELIVERY: console
-
   web:
-    build: !reset null
     image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      EDGE_PROXY_TOKEN: ${EDGE_PROXY_TOKEN:?Set EDGE_PROXY_TOKEN in .env}
+      TRUSTED_PROXY_RANGES: ${TRUSTED_PROXY_RANGES:-private_ranges}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:8080"
     volumes:
       - ./docker/Caddyfile.dev:/etc/caddy/Caddyfile:ro
     depends_on:
+      api:
+        condition: service_healthy
       frontend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   frontend:
     build:
@@ -47,77 +44,3 @@ services:
       interval: 5s
       timeout: 20s
       retries: 15
-
-  gymatrix-db:
-    profiles: [seeded-gymatrix]
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: gymatrix
-      POSTGRES_USER: gymatrix
-      POSTGRES_PASSWORD: ${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}
-    volumes:
-      - gymatrix_dev_data:/var/lib/postgresql/data
-    networks: [gymatrix-data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gymatrix -d gymatrix"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-
-  gymatrix-migrate:
-    profiles: [seeded-gymatrix]
-    image: *gymatrix-image
-    build:
-      context: ./docker
-      dockerfile: Gymatrix.Dockerfile
-      additional_contexts:
-        gymatrix: ../../gymatrix/backend
-    command: ["node", "dist/db/migrate.js"]
-    environment: *gymatrix-env
-    networks: [gymatrix-data]
-    depends_on:
-      gymatrix-db:
-        condition: service_healthy
-
-  gymatrix-seed:
-    profiles: [seeded-gymatrix]
-    image: postgres:16-alpine
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/fixtures/gymatrix.sql"]
-    environment:
-      PGHOST: gymatrix-db
-      PGUSER: gymatrix
-      PGPASSWORD: ${GYMATRIX_DEV_DB_PASSWORD:?Set GYMATRIX_DEV_DB_PASSWORD in .env.development}
-      PGDATABASE: gymatrix
-    volumes:
-      - ./docker/gymatrix.sql:/fixtures/gymatrix.sql:ro
-    networks: [gymatrix-data]
-    depends_on:
-      gymatrix-migrate:
-        condition: service_completed_successfully
-
-  gymatrix:
-    profiles: [seeded-gymatrix]
-    image: *gymatrix-image
-    pull_policy: never
-    restart: unless-stopped
-    environment:
-      <<: *gymatrix-env
-      BEYOND_SERVICE_TOKEN: ${GYMATRIX_SERVICE_TOKEN:?Set GYMATRIX_SERVICE_TOKEN}
-      BEYOND_ENABLED_ORGANIZATIONS: 10000000-0000-4000-8000-000000000001
-    networks: [default, gymatrix-data]
-    depends_on:
-      gymatrix-seed:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health/ready').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
-      interval: 5s
-      timeout: 4s
-      retries: 12
-
-networks:
-  gymatrix-data:
-    internal: true
-
-volumes:
-  gymatrix_dev_data:
