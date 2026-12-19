@@ -457,6 +457,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .code-input { width: 100%; min-height: 47px; padding: 0 11px; letter-spacing: .37em; background: white; border: 1px solid var(--line); border-radius: 10px; }
 .login-help { display: flex; align-items: center; gap: 7px; padding: 9px; margin-top: 3px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); font-size: .77rem; }
 .login-help > svg { flex-shrink: 0; }
+.login-note { margin-top: -4px; color: var(--muted); font-size: .77rem; }
 .form-error { color: #9c3226; font-size: .79rem; }
 .back-button { display: flex; align-items: center; gap: 5px; color: var(--muted); margin-bottom: 14px; font-size: .84rem; }
 .back-button:hover { color: var(--ink); }

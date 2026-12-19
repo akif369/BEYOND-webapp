@@ -44,7 +44,19 @@ GYMATRIX_MAX_RPS=24
 GYMATRIX_FRESH_SECONDS=30
 GYMATRIX_PHONE_CALLS_PER_MINUTE=20
 
-# Twilio Verify for SMS sign-in codes.
+# Sign-in codes: whatsapp (Meta Cloud API) or twilio (SMS).
+OTP_DELIVERY=whatsapp
+# WhatsApp Cloud API: a permanent system-user token and the sending phone number ID.
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_GRAPH_API_VERSION=v27.0
+WHATSAPP_TEMPLATE_LANGUAGE=en
+# Approved Authentication template with a copy-code button.
+WHATSAPP_OTP_TEMPLATE=beyondmatrix_sign_in_code_v1
+# Approved Utility template: {{1}} product, {{2}} quantity, {{3}} total. Empty sends none.
+WHATSAPP_SHOP_REQUEST_TEMPLATE=
+
+# Twilio Verify, only for OTP_DELIVERY=twilio.
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 TWILIO_VERIFY_SERVICE_SID=
@@ -52,7 +64,7 @@ SMS_DAILY_LIMIT=250
 MEMBER_READS_PER_MINUTE=120
 `, { flag: "wx", mode: 0o600 });
   console.log(`Created ${envFile} with generated secrets.`);
-  console.log("Fill in DOMAIN or APP_ORIGIN, the Gymatrix settings and the Twilio settings, then run `npm run deploy` again.");
+  console.log("Fill in DOMAIN or APP_ORIGIN, the Gymatrix settings and the WhatsApp settings, then run `npm run deploy` again.");
   process.exit(1);
 }
 
@@ -81,8 +93,17 @@ if (starting) {
   for (const name of ["BEYOND_DB_PASSWORD", "THROTTLE_HMAC_KEY", "EDGE_PROXY_TOKEN", "GYMATRIX_SERVICE_TOKEN"]) {
     if (value(name).length < 32) problems.push(`${name} must be at least 32 characters`);
   }
-  for (const name of ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VERIFY_SERVICE_SID"]) {
-    if (!value(name)) problems.push(`${name} is required for SMS sign-in`);
+  const delivery = value("OTP_DELIVERY") || "whatsapp";
+  const otpSettings = {
+    whatsapp: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_OTP_TEMPLATE"],
+    twilio: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VERIFY_SERVICE_SID"],
+  }[delivery];
+  if (!otpSettings) problems.push("OTP_DELIVERY must be whatsapp or twilio");
+  for (const name of otpSettings ?? []) {
+    if (!value(name)) problems.push(`${name} is required for ${delivery} sign-in codes`);
+  }
+  if (value("WHATSAPP_SHOP_REQUEST_TEMPLATE") && !(value("WHATSAPP_ACCESS_TOKEN") && value("WHATSAPP_PHONE_NUMBER_ID"))) {
+    problems.push("WHATSAPP_SHOP_REQUEST_TEMPLATE needs WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID");
   }
   if (problems.length) {
     console.error(`Fix ${envFile} before deploying:\n- ${problems.join("\n- ")}`);

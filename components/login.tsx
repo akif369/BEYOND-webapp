@@ -22,6 +22,7 @@ const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-dig
 
 export function LoginPage() {
   const [pendingPhone, setPendingPhone] = useState("");
+  const [channel, setChannel] = useState<"whatsapp" | "sms">("sms");
   const [challengeId, setChallengeId] = useState("");
   const [sending, setSending] = useState(false);
   const codeHeading = useRef<HTMLHeadingElement>(null);
@@ -49,8 +50,10 @@ export function LoginPage() {
   async function sendCode(phone: string) {
     setSending(true);
     try {
-      const { challengeId: id } = await memberRequest("/auth/challenges", z.object({ challengeId: z.uuid() }), jsonPost({ phone }));
+      const { challengeId: id, channel: sentBy } = await memberRequest("/auth/challenges",
+        z.object({ challengeId: z.uuid(), channel: z.enum(["whatsapp", "sms"]).catch("sms").default("sms") }), jsonPost({ phone }));
       setChallengeId(id);
+      setChannel(sentBy);
       setPendingPhone(phone);
       codeForm.reset();
     } catch (error) {
@@ -73,7 +76,7 @@ export function LoginPage() {
               <button type="button" className="back-button" disabled={codeForm.formState.isSubmitting || sending} onClick={() => { setPendingPhone(""); codeForm.reset(); }}><ArrowLeft size={16} /> Change number</button>
               <span className="login-form-icon"><KeyRound size={22} /></span>
               <h1 ref={codeHeading} tabIndex={-1}>Enter your code</h1>
-              <p>{demoMode ? "Confirm the demo sign-in for" : "Enter the code sent to"} +91 {pendingPhone.slice(0, 5)} {pendingPhone.slice(5)}.</p>
+              <p>{demoMode ? "Confirm the demo sign-in for" : channel === "whatsapp" ? "Enter the code we sent on WhatsApp to" : "Enter the code sent to"} +91 {pendingPhone.slice(0, 5)} {pendingPhone.slice(5)}.</p>
               <form onSubmit={codeForm.handleSubmit(async ({ code }) => {
                 if (demoMode) {
                   if (code === demoCode) complete(pendingPhone);
@@ -101,6 +104,7 @@ export function LoginPage() {
               <span className="login-form-icon"><Phone size={22} /></span>
               <h1>Sign in</h1>
               <p>Sign in with your mobile number to access your gym memberships.</p>
+              {!demoMode && <p className="login-note">We’ll send a sign-in code, and updates about your requests, on WhatsApp or SMS.</p>}
               <form onSubmit={phoneForm.handleSubmit(async ({ phone }) => {
                 if (!demoMode) return sendCode(phoneNumber.parse(phone).slice(3));
                 const normalized = normalizePhone(phone);

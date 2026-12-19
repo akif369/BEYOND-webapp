@@ -16,7 +16,7 @@ Keep `beyond-api` and `beyond-webapp` side by side (and `../../gymatrix/backend`
 **Production.** The first `npm run deploy` writes `.env.production` with generated database, throttle and proxy secrets, then stops. Fill in:
 - `DOMAIN` (for example `members.example.com`) to serve HTTPS directly on ports 80 and 443 with automatic certificates, or leave it empty, set `APP_ORIGIN` and put your own HTTPS proxy in front of `127.0.0.1:3001`.
 - `GYMATRIX_API_ORIGIN` and `GYMATRIX_SERVICE_TOKEN` (the same value as Gymatrix's `BEYOND_SERVICE_TOKEN`).
-- The three `TWILIO_*` settings.
+- `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` for sign-in codes on WhatsApp, with the approved templates described in the [API README](../beyond-api/README.md#whatsapp-messages). Set `OTP_DELIVERY=twilio` and the `TWILIO_*` settings to use SMS instead.
 
 Run `npm run deploy` again. It checks the settings, builds the images, applies migrations and waits until the API and web are healthy. Run the same command after pulling new code. Back up `.env.production` and the `beyond-member-app_member_data` volume.
 
